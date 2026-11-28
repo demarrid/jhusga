@@ -715,5 +715,12 @@
     "date": "1989-01-01T12:00:00.000Z",
     "until": "1992",
     "sourceKey": "1HQxCkPsoK3jGqqqMWjLzoKdNYXJ6bZ8c"
+  },
+  "37dc6377-4d1d-49c5-a855-ae5d788761f3": {
+    "label": "c. 1979–1981",
+    "precision": "approximate",
+    "date": "1979-01-01T12:00:00.000Z",
+    "until": "1981",
+    "sourceKey": "1puSFCxAgvuzh_Su9SrEuNnunb5bia42M"
   }
 }

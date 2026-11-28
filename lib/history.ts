@@ -263,6 +263,10 @@ export function resolveFindingDate(statedDate: string | null, document: DatableD
     // 1 January comes back as a stated "1967-01-01". That is the document's
     // date echoed, not a finer one, and keeps the precision established for it.
     if (echoesStoredDate(stated, document, own)) return own;
+    // Inside a reviewed circa range, a stated date is the model echoing the
+    // range's anchor year: keep the range.
+    if (own.until && own.date && stated.date.getTime() >= Date.UTC(own.date.getUTCFullYear(), 0, 1) &&
+        stated.date.getTime() <= Date.UTC(own.until.getUTCFullYear(), 11, 31, 23)) return own;
 
     const ceiling = own.date ? own.date.getTime() + FUTURE_SLACK_MS : Number.POSITIVE_INFINITY;
     if (stated.date.getUTCFullYear() < 1876 || stated.date.getTime() > ceiling) return own;
