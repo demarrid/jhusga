@@ -7,6 +7,8 @@ import { toPlainText } from "@/lib/markdown";
 
 export type AgendaMatch = {
     agendaId: string;
+    /** Where the agenda is read: its permalink, or its UUID until it has one. */
+    agendaPath?: string;
     sectionId: string;
     title: string;
     quote: string;

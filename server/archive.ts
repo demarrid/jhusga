@@ -55,6 +55,7 @@ export async function getSessions(): Promise<SessionSummary[]> {
 
 export type LineageMember = {
     id: string;
+    slug?: string | null;
     title: string;
     kind: DocumentKind;
     sessionNumber: number | null;
@@ -71,6 +72,7 @@ export type Lineage = {
 
 function toMember(document: {
     id: string;
+    slug: string | null;
     title: string;
     displayTitle: string;
     kind: string;
@@ -82,6 +84,7 @@ function toMember(document: {
 }): LineageMember {
     return {
         id: document.id,
+        slug: document.slug,
         title: document.displayTitle || document.title,
         kind: isDocumentKind(document.kind) ? document.kind : "unknown",
         sessionNumber: document.sessionNumber,
@@ -97,6 +100,7 @@ function toMember(document: {
 
 const lineageSelect = {
     id: true,
+    slug: true,
     title: true,
     displayTitle: true,
     kind: true,
@@ -301,6 +305,7 @@ export async function compareDocuments(
 
 export type AmendmentLink = {
     id: string;
+    slug: string | null;
     title: string;
     kind: DocumentKind;
     sessionNumber: number | null;
@@ -359,6 +364,7 @@ export async function getAmendmentsBetween(
         },
         select: {
             id: true,
+            slug: true,
             title: true,
             displayTitle: true,
             kind: true,
@@ -373,6 +379,7 @@ export async function getAmendmentsBetween(
     return bills
         .map((bill) => ({
             id: bill.id,
+            slug: bill.slug,
             title: bill.displayTitle || bill.title,
             kind: isDocumentKind(bill.kind) ? bill.kind : "unknown",
             sessionNumber: bill.sessionNumber,

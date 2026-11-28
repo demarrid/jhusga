@@ -22,6 +22,7 @@ import {
 } from "@/lib/document-sort";
 import { documentKindLabel } from "@/lib/kinds";
 import { documentKindColor } from "@/lib/document-kind-colors";
+import { documentPath } from "@/lib/document-path";
 
 import styles from "./documents.module.css";
 
@@ -277,7 +278,7 @@ function DocumentCard({
                 <p className={styles.documentMetadata}>{metadata}</p>
                 <h3>
                     <DocumentSearchLink
-                        href={`/documents/${document.id}`}
+                        href={documentPath(document)}
                         target="_blank"
                         rel="noopener noreferrer"
                         title={renamed ? `Filed in Drive as “${document.driveTitle}”` : undefined}
@@ -327,7 +328,7 @@ function DocumentCard({
                 className={styles.documentArrow}
                 target="_blank"
                 rel="noopener noreferrer"
-                href={`/documents/${document.id}`}
+                href={documentPath(document)}
                 aria-label={`Open ${document.title}`}
             >
                 ↗

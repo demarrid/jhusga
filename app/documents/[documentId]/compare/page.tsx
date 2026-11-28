@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, permanentRedirect } from "next/navigation";
 import { cache } from "react";
 
 import {
@@ -15,6 +15,8 @@ import { documentDateText } from "@/lib/dates";
 import { documentKindLabel } from "@/lib/kinds";
 import { pageMetadata } from "@/lib/seo";
 import { documentEdition } from "@/lib/titles";
+import { documentPath } from "@/lib/document-path";
+import { resolveDocumentAddress } from "@/server/documents";
 
 import styles from "../../document-detail.module.css";
 
@@ -38,7 +40,9 @@ export async function generateMetadata({
     const { documentId } = await params;
     const { against } = await searchParams;
 
-    const options = await loadOptions(documentId);
+    const address = await resolveDocumentAddress(documentId);
+    if (!address) notFound();
+    const options = await loadOptions(address.id);
     if (!options) notFound();
 
     const { document, otherSessions } = options;
@@ -59,8 +63,8 @@ export async function generateMetadata({
             : `Compare ${subject} against every other edition the SGA at Johns Hopkins has ` +
               `adopted, to see what was amended between sessions.`,
         path: other
-            ? `/documents/${document.id}/compare?against=${other.id}`
-            : `/documents/${document.id}/compare`,
+            ? `/documents/${address.canonical}/compare?against=${other.id}`
+            : `/documents/${address.canonical}/compare`,
     });
 }
 
@@ -74,7 +78,12 @@ export default async function ComparePage({
     const { documentId } = await params;
     const { against } = await searchParams;
 
-    const options = await loadOptions(documentId);
+    const address = await resolveDocumentAddress(documentId);
+    if (!address) notFound();
+    if (documentId !== address.canonical) {
+        permanentRedirect(`/documents/${address.canonical}/compare${against ? `?against=${encodeURIComponent(against)}` : ""}`);
+    }
+    const options = await loadOptions(address.id);
     if (!options) notFound();
 
     const { document, comparable, otherSessions } = options;
@@ -103,7 +112,7 @@ export default async function ComparePage({
     return (
         <main className={styles.page}>
           <header className={styles.masthead}>
-            <Link className={styles.backLink} href={`/documents/${document.id}`}>← Back to document</Link>
+            <Link className={styles.backLink} href={`/documents/${address.canonical}`}>← Back to document</Link>
             <h1>Compare editions</h1>
             <p className={styles.metadata}>
                 {document.title}
@@ -135,7 +144,7 @@ export default async function ComparePage({
                     {otherSessions.map((member) => (
                         <Link
                             key={member.id}
-                            href={`/documents/${document.id}/compare?against=${member.id}`}
+                            href={`/documents/${address.canonical}/compare?against=${member.id}`}
                             className={`${styles.compareOption} ${member.id === against ? styles.compareOptionActive : ""}`}
                         >
                             {`vs. ${versionLabel(member)}`}
@@ -173,7 +182,7 @@ export default async function ComparePage({
                     <ul>
                         {amendments.map((amendment) => (
                             <li key={amendment.id}>
-                                <Link href={`/documents/${amendment.id}`}>
+                                <Link href={documentPath(amendment)}>
                                     {amendment.title}
                                 </Link>
                                 <span>

@@ -29,6 +29,12 @@ check("local links enter the reference graph without external ingestion", resolv
     { id: "source", driveFileId: "source-file", content: localText },
     { id: localId, driveFileId: "target-file", content: "" },
 ]).some(edge => edge.fromDocumentId === "source" && edge.toDocumentId === localId && edge.anchorText === "Bylaws"));
+const slugText = "[Report](https://www.jhusga.org/documents/sga-iegs-report-of-findings) and [old name](/documents/iegs-report)";
+check("slug links are read as document links", extractInternalDocumentLinks(slugText).map(link => link.documentId).join(" ") === "sga-iegs-report-of-findings iegs-report");
+check("current and retired slugs both resolve to their document", resolveReferences([
+    { id: "source", driveFileId: "source-file", content: slugText },
+    { id: localId, driveFileId: "target-file", content: "" },
+], new Map([["sga-iegs-report-of-findings", localId], ["iegs-report", localId]])).filter(edge => edge.toDocumentId === localId).length === 1);
 
 const refreshTargets = linkedSyncTargets([
     { driveFileId: "minutes", content: `[Nutrition](https://docs.google.com/document/d/${BILL}/edit)\n[New](https://docs.google.com/document/d/${SHEET}/edit)`, sessionNumber: 114, discoveredVia: "walk", source: "minutes-url" },

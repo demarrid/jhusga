@@ -103,6 +103,7 @@ const SUITES = [
     "sync-batching",
     "sync-run",
     "titles",
+    "slugs",
     "minute-title-ai",
     "document-date-ai",
     "render",

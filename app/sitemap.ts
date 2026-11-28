@@ -1,6 +1,7 @@
 import type { MetadataRoute } from "next";
 
 import { getDocuments } from "@/server/documents";
+import { documentPath } from "@/lib/document-path";
 import { getHistoryTopics } from "@/server/history";
 import { getPosts } from "@/server/forum";
 import { prisma } from "@/lib/prisma";
@@ -20,7 +21,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     const [documents, posts, historyTopics] = await Promise.all([
         demoModeEnabled()
             ? getDocuments({ session: "all" })
-            : prisma.document.findMany({ select: { id: true, driveModifiedTime: true } }),
+            : prisma.document.findMany({ select: { id: true, slug: true, driveModifiedTime: true } }),
         demoModeEnabled()
             ? getPosts().then(posts => posts.filter(post => !post.hidden))
             : prisma.forumPost.findMany({
@@ -60,7 +61,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     ];
 
     const documentEntries: MetadataRoute.Sitemap = documents.map((document) => ({
-        url: `/documents/${document.id}`,
+        url: documentPath(document),
         lastModified: document.driveModifiedTime ?? undefined,
         changeFrequency: "monthly",
         priority: 0.6,

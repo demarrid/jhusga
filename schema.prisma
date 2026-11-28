@@ -39,6 +39,14 @@ model Document {
     aiNormalizedTitle String @default("")
     aiTitleSourceHash String @default("")
 
+    // The address the site gives the document, /documents/<slug>, made from
+    // the display title once that title is a normalized one; null until then,
+    // and the page answers at its UUID. Every slug a document has ever had is
+    // kept in DocumentSlug, which is also what keeps slugs unique: a renamed
+    // document's old addresses redirect to this one. See lib/slugs.ts.
+    slug  String?        @unique
+    slugs DocumentSlug[]
+
     description String @default("")
 
     // Latest export, as markdown. Citation offsets index into this string, so
@@ -176,6 +184,21 @@ model Document {
     @@index([driveOwnerEmail])
     @@index([meetingKey])
     @@index([reviewState])
+}
+
+// Every address a document has answered at: its current slug and each one a
+// later title replaced. An old slug is never handed to another document, so a
+// permalink, once shared, keeps leading to the document it named.
+model DocumentSlug {
+    slug       String   @id
+    documentId String
+    document   Document @relation(fields: [documentId], references: [id], onDelete: Cascade)
+    // The display title the slug was made from. A document keeps its slug for
+    // as long as its title still slugifies the same, suffix or not.
+    title      String
+    createdAt  DateTime @default(now())
+
+    @@index([documentId])
 }
 
 // A link from one stored document to another, read out of the link the author

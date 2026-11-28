@@ -11,6 +11,7 @@ import {
 import { demoModeEnabled } from "@/lib/data-mode";
 import { demoHistoryTimeline, demoHistoryTopics } from "@/lib/demo-data";
 import { prisma } from "@/lib/prisma";
+import { documentPath } from "@/lib/document-path";
 import type { SectionStatus } from "@/lib/sections";
 
 /**
@@ -146,7 +147,7 @@ export const getHistoryTimeline = cache(async (slug: string): Promise<HistoryTim
                                 select: {
                                     content: true,
                                     orphanedAt: true,
-                                    document: { select: { id: true, title: true, displayTitle: true } },
+                                    document: { select: { id: true, slug: true, title: true, displayTitle: true } },
                                 },
                             },
                         },
@@ -180,7 +181,7 @@ export const getHistoryTimeline = cache(async (slug: string): Promise<HistoryTim
                 documentId: document.id,
                 documentTitle: document.displayTitle || document.title,
                 quote: citation.annotation.content,
-                href: `/documents/${document.id}?version=latest#annotation-${citation.annotationId}`,
+                href: `${documentPath(document)}?version=latest#annotation-${citation.annotationId}`,
                 orphaned: citation.annotation.orphanedAt !== null,
             };
         }),

@@ -27,6 +27,7 @@ import { meetingOutline } from "@/lib/meeting-outline";
 import { relevantDocuments, uniqueUnresolvedLinks } from "@/lib/relevant-documents";
 import { blockSectionIds } from "@/lib/render";
 import { pageMetadata } from "@/lib/seo";
+import { documentPath } from "@/lib/document-path";
 
 import styles from "../document-detail.module.css";
 
@@ -71,7 +72,7 @@ export async function documentMetadata({ documentId, version }: DocumentRequest)
     return pageMetadata({
         title: document.title,
         description: describeDocument(document),
-        path: `/documents/${document.id}`,
+        path: documentPath(document),
         type: "article",
     });
 }
@@ -197,12 +198,12 @@ export async function DocumentPageBody({ documentId, version, comparing = false 
                 <p className={styles.fileNote}>
                     {document.legislationEdition.role === "draft" ? <>
                         Earlier draft. This resolution was adopted on {formatDate(new Date(`${document.legislationEdition.passedOn}T12:00:00Z`))}.{" "}
-                        <Link href={`/documents/${document.legislationEdition.counterpartId}`}>Read the final adopted copy and recorded vote.</Link>
+                        <Link href={documentPath({ id: document.legislationEdition.counterpartId, slug: document.legislationEdition.counterpartSlug })}>Read the final adopted copy and recorded vote.</Link>
                         {" "}The summary below describes this draft.
                     </> : <>
                         Final adopted copy. Passed on {formatDate(new Date(`${document.legislationEdition.passedOn}T12:00:00Z`))};
                         {" "}the Drive upload date is when this copy was added to the archive.{" "}
-                        <Link href={`/documents/${document.legislationEdition.counterpartId}`}>Earlier draft</Link>
+                        <Link href={documentPath({ id: document.legislationEdition.counterpartId, slug: document.legislationEdition.counterpartSlug })}>Earlier draft</Link>
                     </>}
                 </p>
             )}
@@ -230,7 +231,7 @@ export async function DocumentPageBody({ documentId, version, comparing = false 
                     </span>
                 )}
                 {document.lineageKey && isComparableKind(document.kind) && (
-                    <Link href={`/documents/${document.id}/compare`}>
+                    <Link href={`${documentPath(document)}/compare`}>
                         Compare editions
                     </Link>
                 )}
@@ -270,7 +271,7 @@ export async function DocumentPageBody({ documentId, version, comparing = false 
             {removal && previousOption && (
                 <p className={styles.notice}>
                     {`This version of the source file removed much of the one before it — ${removal} `}
-                    <DocumentVersionLink documentId={documentId} versionId={previousOption.id}>Read the version before this change.</DocumentVersionLink>
+                    <DocumentVersionLink documentId={document.slug ?? document.id} versionId={previousOption.id}>Read the version before this change.</DocumentVersionLink>
                 </p>
             )}
 
@@ -327,7 +328,7 @@ export async function DocumentPageBody({ documentId, version, comparing = false 
                                 {!secondary && view.historical ? <p className={styles.asideMeta}>
                                     This version has no saved summary.{" "}
                                     {view.selected.id !== view.latest.id && <>
-                                        <DocumentVersionLink documentId={documentId} versionId={view.latest.id} scroll={false}>View the latest version</DocumentVersionLink>.
+                                        <DocumentVersionLink documentId={document.slug ?? document.id} versionId={view.latest.id} scroll={false}>View the latest version</DocumentVersionLink>.
                                     </>}
                                 </p> : <DocumentRestatement restatement={restatement} />}
                             </details>
@@ -338,7 +339,7 @@ export async function DocumentPageBody({ documentId, version, comparing = false 
                                 <details className={styles.sidebarDetails} open>
                                     <summary>
                                         <h2 id="document-sections">Sections{agendas.map((agenda, index) => (
-                                            <Link key={agenda.id} className={styles.sectionAgendaLink} href={`/documents/${agenda.id}`} target="_blank" rel="noopener noreferrer">
+                                            <Link key={agenda.id} className={styles.sectionAgendaLink} href={documentPath(agenda)} target="_blank" rel="noopener noreferrer">
                                                 {` (Agenda${agendas.length > 1 ? ` ${index + 1}` : ""} ↗)`}
                                             </Link>
                                         ))}</h2>

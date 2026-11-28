@@ -21,6 +21,7 @@ import { joinFilterValues, parseFilterValues } from "@/lib/document-filters";
 import { defaultDocumentSort, parseDocumentSort } from "@/lib/document-sort";
 import { documentKindLabel, isDocumentCategory } from "@/lib/kinds";
 import { SESSION_LABEL, pageMetadata } from "@/lib/seo";
+import { documentPath } from "@/lib/document-path";
 
 import DocumentResults from "./DocumentResults";
 import styles from "./documents.module.css";
@@ -197,7 +198,7 @@ export default async function Documents({
             <ul>
               {lineageGroup.members.map((member) => (
                 <li key={member.id}>
-                  <Link href={`/documents/${member.id}`}>
+                  <Link href={documentPath(member)}>
                     {/* Standardized titles already include their session number. */}
                     {member.sessionNumber === null ||
                     member.title.includes(sessionOrdinal(member.sessionNumber))

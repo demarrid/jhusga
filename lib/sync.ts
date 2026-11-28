@@ -464,11 +464,13 @@ export async function recordSessions(): Promise<number> {
  * a bill that had not been ingested yet resolves the moment the bill arrives.
  */
 export async function rebuildReferences(): Promise<number> {
-    const documents = await prisma.document.findMany({
-        select: { id: true, driveFileId: true, content: true },
-    });
+    const [documents, slugs] = await Promise.all([
+        prisma.document.findMany({ select: { id: true, driveFileId: true, content: true } }),
+        // A link typed as jhusga.org/documents/<slug>, current or retired.
+        prisma.documentSlug.findMany({ select: { slug: true, documentId: true } }),
+    ]);
 
-    const edges = resolveReferences(documents);
+    const edges = resolveReferences(documents, new Map(slugs.map(row => [row.slug, row.documentId])));
 
     await prisma.$transaction([
         prisma.documentReference.deleteMany({}),

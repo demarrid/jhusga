@@ -32,6 +32,9 @@ import { renderDocument, type Block } from "@/lib/render";
 import { linksToSource, protectSourceLinks, sourceAccess, type SourceAccess } from "@/lib/source-redaction";
 import type { SectionStatus } from "@/lib/sections";
 import { demoModeEnabled } from "@/lib/data-mode";
+import { documentPath, isDocumentAlias, isDocumentUuid, type DocumentAlias } from "@/lib/document-path";
+import { currentEditions, currentRulesBill } from "@/lib/editions";
+import { governingLineageKey } from "@/lib/lineage";
 import {
     demoDocument,
     demoDocuments,
@@ -45,6 +48,8 @@ import type { Prisma } from "@prisma/client";
 /** One row in the document listing. */
 export type DocumentListing = {
     id: string;
+    /** The readable permalink segment, once the document has one; lib/slugs.ts. */
+    slug?: string | null;
     /** The standardised name shown to readers. */
     title: string;
     /** The Drive filename, for the hover and for "what the author called it". */
@@ -166,6 +171,7 @@ function documentWhere(filters: DocumentFilters) {
 
 const listingSelect = {
     id: true,
+    slug: true,
     title: true,
     displayTitle: true,
     description: true,
@@ -533,6 +539,7 @@ async function loadContributorRolesInUse(
 /** A document mentioned from somewhere else on the page. */
 export type RelatedDocument = {
     id: string;
+    slug?: string | null;
     title: string;
     kind: DocumentKind;
     sessionNumber: number | null;
@@ -587,6 +594,8 @@ export type DocumentRestatement = {
 
 export type DocumentDetail = {
     id: string;
+    /** The readable permalink segment, once the document has one; lib/slugs.ts. */
+    slug?: string | null;
     /** The standardised name shown to readers. */
     title: string;
     /** The Drive filename, kept so the page can show what the author called it. */
@@ -617,7 +626,7 @@ export type DocumentDetail = {
     /** False for documents belonging to a prior session. */
     isCurrentSession: boolean;
     lineageKey: string;
-    legislationEdition?: { role: "draft" | "final"; counterpartId: string; passedOn: string } | null;
+    legislationEdition?: { role: "draft" | "final"; counterpartId: string; counterpartSlug: string | null; passedOn: string } | null;
     driveCreatedTime: Date | null;
     driveModifiedTime: Date | null;
     /** The date the document itself states, in its body or in its title. */
@@ -632,7 +641,7 @@ export type DocumentDetail = {
     agendaReferences?: RelatedDocument[];
     agendaUnresolvedLinks?: UnresolvedLink[];
     agendaMatches?: AgendaMatch[];
-    agendaOutline?: { id: string; sections: DocumentSection[] };
+    agendaOutline?: { id: string; slug: string | null; sections: DocumentSection[] };
     /** Documents this one links to, in the order they appear in the text. */
     references: RelatedDocument[];
     /** Documents that link here -- usually the meetings that took this up. */
@@ -675,6 +684,7 @@ export type DocumentDetail = {
 /** Shape shared by both directions of the reference graph. */
 const relatedSelect = {
     id: true,
+    slug: true,
     title: true,
     displayTitle: true,
     kind: true,
@@ -684,6 +694,7 @@ const relatedSelect = {
 function toRelated(
     document: {
         id: string;
+        slug: string | null;
         title: string;
         displayTitle: string;
         kind: string;
@@ -693,6 +704,7 @@ function toRelated(
 ): RelatedDocument {
     return {
         id: document.id,
+        slug: document.slug,
         title: document.displayTitle || document.title,
         kind: isDocumentKind(document.kind) ? document.kind : "unknown",
         sessionNumber: document.sessionNumber,
@@ -728,8 +740,8 @@ const SEAL_SEARCH_CHARACTERS = 600;
 
 const cachedDocument = unstable_cache(
     loadDocument,
-    // v5: images carry `seal`.
-    ["document-detail-v5"],
+    // v5: images carry `seal`. v6: documents carry `slug`.
+    ["document-detail-v6"],
     { tags: [ARCHIVE_CACHE_TAG], revalidate: ARCHIVE_CACHE_SECONDS },
 );
 
@@ -767,6 +779,7 @@ export async function loadDocument(
         where: { id: documentId },
         select: {
             id: true,
+            slug: true,
             driveFileId: true,
             title: true,
             displayTitle: true,
@@ -865,13 +878,13 @@ export async function loadDocument(
     const edition = historical ? undefined : LEGISLATION_EDITIONS.find(item => item.draftFileId === document.driveFileId || item.finalFileId === document.driveFileId);
     const copies = edition ? await prisma.document.findMany({
         where: { driveFileId: { in: [edition.draftFileId, edition.finalFileId] }, reviewState: "published" },
-        select: { id: true, driveFileId: true, content: true },
+        select: { id: true, slug: true, driveFileId: true, content: true },
     }) : [];
     const finalCopy = edition ? copies.find(copy => copy.driveFileId === edition.finalFileId && findQuote(copy.content, edition.passageQuote)) : undefined;
     const counterpart = edition ? copies.find(copy => copy.driveFileId !== document.driveFileId) : undefined;
     const legislationEdition = edition && finalCopy && counterpart ? {
         role: document.driveFileId === edition.finalFileId ? "final" as const : "draft" as const,
-        counterpartId: counterpart.id, passedOn: edition.passedOn,
+        counterpartId: counterpart.id, counterpartSlug: counterpart.slug, passedOn: edition.passedOn,
     } : null;
 
     const derivedMeeting = meetingForDocument(document);
@@ -931,6 +944,7 @@ export async function loadDocument(
         match.minutesHref = `#minutes-${match.startOffset}`;
         const agenda = matchedCounterparts.find(row => row.id === match.agendaId);
         if (!agenda) continue;
+        match.agendaPath = documentPath(agenda);
         const links = agendaSectionLinks(agenda.content, match.sectionId);
         match.linkedDocumentIds = agendaTargets.filter(row => links.some(link => link.fileId === row.driveFileId)).map(row => row.id);
         match.linkedUrls = links.map(link => link.url);
@@ -949,8 +963,10 @@ export async function loadDocument(
         where: { OR: [
             { driveFileId: { in: outgoing.map(link => link.fileId) } },
             { id: { in: internal.map(link => link.documentId) }, reviewState: "published" },
+            // A link typed with a slug, current or retired.
+            { slugs: { some: { slug: { in: internal.map(link => link.documentId) } } }, reviewState: "published" },
         ] },
-        select: { ...relatedSelect, driveFileId: true },
+        select: { ...relatedSelect, driveFileId: true, slugs: { select: { slug: true } } },
     }) : [];
     const heldTargets = new Set(linkedTargets.map(row => row.driveFileId));
     const directReferences = new Map<string, RelatedDocument>();
@@ -960,7 +976,7 @@ export async function loadDocument(
     }
     const unresolvedLinks = outgoing.filter((link) => !heldTargets.has(link.fileId));
     for (const link of internal) {
-        const target = linkedTargets.find(row => row.id === link.documentId);
+        const target = linkedTargets.find(row => row.id === link.documentId || row.slugs.some(claim => claim.slug === link.documentId));
         if (target && target.id !== document.id && !directReferences.has(target.id)) {
             directReferences.set(target.id, { ...toRelated(target, /^https?:|^\//i.test(link.text.replace(/\\/g, "")) ? "" : link.text), sourceOffset: link.offset });
         }
@@ -974,6 +990,7 @@ export async function loadDocument(
     const access = sourceAccess({ ...document, redactedSourceStatus: document.redactedSource?.status ?? null });
 
     return {
+        slug: document.slug,
         meetingRole,
         counterpart:
             wantedRole && matchedCounterparts.length > 0
@@ -982,11 +999,11 @@ export async function loadDocument(
         agendaReferences: [...agendaReferences.values()],
         agendaUnresolvedLinks: [...agendaUnresolvedLinks.values()],
         agendaMatches,
-        agendaOutline: selectedAgenda ? { id: selectedAgenda.id, sections: agendaOutlineWithLinks(selectedAgenda.content, link => {
+        agendaOutline: selectedAgenda ? { id: selectedAgenda.id, slug: selectedAgenda.slug, sections: agendaOutlineWithLinks(selectedAgenda.content, link => {
             const target = agendaTargets.find(row => row.driveFileId === link.fileId);
             if (target?.id === document.id || matchedCounterparts.some(row => row.id === target?.id)) return undefined;
             return { title: link.text || (target ? toRelated(target).title : "Document"),
-                href: target ? `/documents/${target.id}` : link.url };
+                href: target ? documentPath(target) : link.url };
         }) } : undefined,
         references: [...directReferences.values()].sort((a, b) => (a.sourceOffset ?? 0) - (b.sourceOffset ?? 0)),
         referencedBy: document.referencesIn.map((edge) => toRelated(edge.fromDocument)),
@@ -1104,4 +1121,63 @@ export async function getDocumentRevisions(documentId: string) {
         },
         orderBy: { fetchedAt: "desc" },
     });
+}
+
+/** What a /documents/<segment> URL names, and where it should live. */
+export type DocumentAddress = { id: string; slug: string | null };
+
+/** The document a standing alias names today; see DOCUMENT_ALIASES. */
+async function loadAliasTarget(alias: DocumentAlias): Promise<DocumentAddress | null> {
+    if (alias === "rules") {
+        const rows = await prisma.document.findMany({
+            where: { kind: "bill.senate_rules", reviewState: { in: ["published", "held"] }, NOT: { content: "" } },
+            select: { id: true, slug: true, title: true, displayTitle: true, kind: true, folderPath: true, datedAt: true, driveModifiedTime: true },
+        });
+        const current = currentRulesBill(rows);
+        return current ? { id: current.id, slug: current.slug } : null;
+    }
+    const kind = alias === "bylaws" ? "guiding.bylaws" : "guiding.constitution";
+    const lineage = alias === "bylaws" ? "sga bylaws" : "sga constitution";
+    const rows = await prisma.document.findMany({
+        // A held edit leaves the last checked text standing, as on the home page.
+        where: { kind, reviewState: { in: ["published", "held"] }, NOT: { content: "" } },
+        select: { id: true, slug: true, title: true, kind: true, folderPath: true, datedAt: true, driveModifiedTime: true },
+    });
+    // The SGA's own instrument: not the CSE's or the YCC's constitution.
+    const current = currentEditions(rows).find(row => governingLineageKey(row.kind, row.title) === lineage);
+    return current ? { id: current.id, slug: current.slug } : null;
+}
+
+async function loadDocumentAddress(segment: string): Promise<DocumentAddress | null> {
+    if (isDocumentAlias(segment)) return loadAliasTarget(segment);
+    if (isDocumentUuid(segment)) {
+        const document = await prisma.document.findUnique({ where: { id: segment.toLowerCase() }, select: { id: true, slug: true } });
+        if (document) return document;
+    }
+    // A current slug or one a later title replaced; either way, the document.
+    const claim = await prisma.documentSlug.findUnique({
+        where: { slug: segment.toLowerCase() },
+        select: { document: { select: { id: true, slug: true } } },
+    });
+    return claim?.document ?? null;
+}
+
+const cachedDocumentAddress = unstable_cache(
+    loadDocumentAddress,
+    ["document-address-v3"],
+    { tags: [ARCHIVE_CACHE_TAG], revalidate: ARCHIVE_CACHE_SECONDS },
+);
+
+/**
+ * Resolve a document URL segment: a UUID, the document's slug, a slug it had
+ * before a rename, or a standing alias. Callers redirect when the segment is
+ * not `canonical`; an alias is its own canonical address, so it renders the
+ * document in place.
+ */
+export async function resolveDocumentAddress(segment: string): Promise<(DocumentAddress & { canonical: string }) | null> {
+    if (demoModeEnabled()) return { id: segment, slug: null, canonical: segment };
+    const lowered = segment.toLowerCase();
+    const address = await cachedDocumentAddress(lowered);
+    if (!address) return null;
+    return { ...address, canonical: isDocumentAlias(lowered) ? lowered : address.slug ?? address.id };
 }

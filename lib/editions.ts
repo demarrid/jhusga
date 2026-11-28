@@ -109,3 +109,35 @@ export function currentEditions<T extends EditionCandidate>(documents: readonly 
         (document) => !EDITION_KINDS.has(document.kind) || kept.has(document),
     );
 }
+
+/**
+ * The Senate rules in force: the newest edition of the Rules Bill itself.
+ *
+ * `bill.senate_rules` also holds the bills that amend the rules ("Procedural
+ * Clarification Reforms"), which are changes rather than the rules. The Rules
+ * Bill is re-filed as a consolidated copy when it is amended -- "Rules Bill
+ * (Amended November 3 2026)" -- so, as with the bylaws, the edition date says
+ * which copy is current: the amendment date the title names, else the date
+ * the document states. Copies and drafts are set aside as above.
+ */
+export function currentRulesBill<T extends EditionCandidate & { displayTitle?: string }>(documents: readonly T[]): T | null {
+    let best: { document: T; time: number } | null = null;
+    for (const document of documents) {
+        const title = document.displayTitle || document.title;
+        if (document.kind !== "bill.senate_rules" || !/\brules bill\b/i.test(title) || /\bamendments?\b/i.test(title)) continue;
+        if (isSetAside(document) || isSetAside({ title, folderPath: document.folderPath })) continue;
+        const date = amendedOn(title) ?? editionDate(document);
+        const candidate = { document, time: time(date) };
+        if (!best || candidate.time > best.time
+            || (candidate.time === best.time && time(document.driveModifiedTime) > time(best.document.driveModifiedTime))) best = candidate;
+    }
+    return best?.document ?? null;
+}
+
+/** "Rules Bill (Amended November 3 2026)" -> 3 November 2026. */
+function amendedOn(title: string): Date | null {
+    const match = /\bamended\s+(?:on\s+)?([A-Z][a-z]+)\s+(\d{1,2})(?:st|nd|rd|th)?,?\s+(\d{4})/i.exec(title);
+    if (!match) return null;
+    const month = MONTHS.findIndex(name => name.toLowerCase() === match[1].toLowerCase());
+    return month < 0 ? null : new Date(Date.UTC(Number(match[3]), month, Number(match[2]), 12));
+}

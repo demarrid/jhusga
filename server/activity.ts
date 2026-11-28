@@ -35,6 +35,7 @@ import { editorDisplayName, mergeRankedEditors, rankedEditors } from "@/lib/edit
 import { demoDocuments } from "@/lib/demo-data";
 import { findQuote } from "@/lib/anchor";
 import { prisma } from "@/lib/prisma";
+import { documentPath } from "@/lib/document-path";
 import { canonicalPersonName } from "@/lib/names";
 
 /**
@@ -80,6 +81,7 @@ async function loadRecentActivity(now: Date): Promise<{ lanes: ActivityLane[]; s
         },
         select: {
             id: true,
+            slug: true,
             driveFileId: true,
             title: true,
             displayTitle: true,
@@ -142,7 +144,7 @@ async function loadRecentActivity(now: Date): Promise<{ lanes: ActivityLane[]; s
     const votingRecords = votingSources.map(source => ({session: source.sessionNumber, records: readBillVotingRecords(source.content)}));
     const legislation = await prisma.document.findMany({
         where: {reviewState: {in: ["published", "held"]}, OR: [{kind: {startsWith: "bill."}}, {kind: "resolution"}]},
-        select: {id: true, driveFileId: true, title: true, displayTitle: true, kind: true,
+        select: {id: true, slug: true, driveFileId: true, title: true, displayTitle: true, kind: true,
             content: true, datedAt: true, sessionNumber: true, summary: {select: {content: true, status: true}}},
     });
     const undatedPassage = new Set<string>();
@@ -227,7 +229,7 @@ async function loadRecentActivity(now: Date): Promise<{ lanes: ActivityLane[]; s
         card: {
             ...toCard(document, new Date(document.when), "Minutes"),
             ...(document.entry ? {
-                href: `/documents/${document.id}?version=latest#${document.entry.sectionId}`,
+                href: `${documentPath(document)}?version=latest#${document.entry.sectionId}`,
                 summary: latestMinutesSummary(document.summary),
             } : {}),
         },
@@ -266,6 +268,7 @@ function shownSummary(summary: { content: string; status: string } | null): stri
 function toCard(
     document: {
         id: string;
+        slug?: string | null;
         title: string;
         displayTitle?: string;
         summary: { content: string; status: string } | null;
@@ -276,7 +279,7 @@ function toCard(
 ): ActivityCard {
     return {
         id: document.id,
-        href: `/documents/${document.id}`,
+        href: documentPath(document),
         title: document.displayTitle || document.title,
         dateLabel: formatDateShort(when) ?? "",
         summary: shownSummary(document.summary),

@@ -3,6 +3,7 @@
 import { prisma } from "@/lib/prisma";
 import { type SectionStatus } from "@/lib/sections";
 import { demoModeEnabled } from "@/lib/data-mode";
+import { documentPath } from "@/lib/document-path";
 import { demoSections } from "@/lib/demo-data";
 
 /**
@@ -57,7 +58,7 @@ export async function getSection(key: string): Promise<Section | null> {
                         select: {
                             content: true,
                             orphanedAt: true,
-                            document: { select: { id: true, title: true } },
+                            document: { select: { id: true, slug: true, title: true } },
                         },
                     },
                 },
@@ -78,7 +79,7 @@ export async function getSection(key: string): Promise<Section | null> {
             documentId: citation.annotation.document.id,
             documentTitle: citation.annotation.document.title,
             quote: citation.annotation.content,
-            href: `/documents/${citation.annotation.document.id}?version=latest#annotation-${citation.annotationId}`,
+            href: `${documentPath(citation.annotation.document)}?version=latest#annotation-${citation.annotationId}`,
             orphaned: citation.annotation.orphanedAt !== null,
         })),
     };

@@ -1,9 +1,10 @@
 import type { DocumentSection } from "@/lib/outline";
 import type { AgendaMatch } from "@/lib/agenda-mapping";
 import type { RelatedDocument, UnresolvedLink } from "@/server/documents";
+import { documentPath } from "@/lib/document-path";
 
 /** Keep the agenda's ancestry while locating each branch in the minutes. */
-export function meetingOutline(sections: DocumentSection[], matches: AgendaMatch[], documents: RelatedDocument[], unresolved: UnresolvedLink[] = [], agenda?: { id: string; sections: DocumentSection[] }): DocumentSection[] {
+export function meetingOutline(sections: DocumentSection[], matches: AgendaMatch[], documents: RelatedDocument[], unresolved: UnresolvedLink[] = [], agenda?: { id: string; slug?: string | null; sections: DocumentSection[] }): DocumentSection[] {
     const result = structuredClone(sections);
     const used = new Set<string>();
     const usedUrls = new Set<string>();
@@ -39,7 +40,7 @@ export function meetingOutline(sections: DocumentSection[], matches: AgendaMatch
         return true;
     };
     for (const document of documents) {
-        if (attachAt(document.sourceOffset, { title: document.anchorText || document.title, href: `/documents/${document.id}` })) used.add(document.id);
+        if (attachAt(document.sourceOffset, { title: document.anchorText || document.title, href: documentPath(document) })) used.add(document.id);
     }
     for (const link of unresolved) {
         if (attachAt(link.sourceOffset, { title: link.text || "Document", href: link.url })) usedUrls.add(link.url);
@@ -48,7 +49,7 @@ export function meetingOutline(sections: DocumentSection[], matches: AgendaMatch
     for (const match of [...matches].sort((a, b) => a.startOffset - b.startOffset)) {
         const links = documents.filter(document => !used.has(document.id) && match.linkedDocumentIds?.includes(document.id)).map(document => {
             used.add(document.id);
-            return { title: document.anchorText || document.title, href: `/documents/${document.id}` };
+            return { title: document.anchorText || document.title, href: documentPath(document) };
         });
         links.push(...unresolved.filter(link => !usedUrls.has(link.url) && match.linkedUrls?.includes(link.url)).map(link => {
             usedUrls.add(link.url);
@@ -87,14 +88,14 @@ export function meetingOutline(sections: DocumentSection[], matches: AgendaMatch
     };
     for (const document of documents) {
         if (!used.has(document.id) && attach([document.anchorText ?? "", document.title],
-            { title: document.anchorText || document.title, href: `/documents/${document.id}` })) used.add(document.id);
+            { title: document.anchorText || document.title, href: documentPath(document) })) used.add(document.id);
     }
     for (const link of unresolved) {
         if (!usedUrls.has(link.url) && attach([link.text], { title: link.text || "Document", href: link.url })) usedUrls.add(link.url);
     }
     // Retain links with no unambiguous section rather than guessing a location.
     const remaining = [
-        ...documents.filter(document => !used.has(document.id)).map(document => ({ title: document.anchorText || document.title, href: `/documents/${document.id}` })),
+        ...documents.filter(document => !used.has(document.id)).map(document => ({ title: document.anchorText || document.title, href: documentPath(document) })),
         ...unresolved.filter(link => !usedUrls.has(link.url)).map(link => ({ title: link.text || "Document", href: link.url })),
     ];
     const withRemaining = (rows: DocumentSection[]): DocumentSection[] => {
@@ -116,7 +117,7 @@ export function meetingOutline(sections: DocumentSection[], matches: AgendaMatch
             documentLinks: [...new Map([...(item.documentLinks ?? []), ...(matched?.documentLinks ?? [])].map(link => [link.href, link])).values()],
             id: matched?.id ?? "agenda-source-" + agenda.id + "-" + item.id,
             href: matched ? matched.href ?? "#" + matched.id
-                : "/documents/" + agenda.id + "?version=latest#" + item.id,
+                : documentPath(agenda) + "?version=latest#" + item.id,
             children: [...children, ...(matched?.children ?? [])],
         };
     });

@@ -4,6 +4,7 @@ import { mkdir, readFile, writeFile, appendFile } from 'node:fs/promises';
 import { prisma } from '../lib/prisma';
 import { DOCUMENT_CORRECTIONS } from '../config/document-corrections';
 import { generateJson } from '../lib/ai';
+import { recordSlugs } from '../lib/slugs';
 import { acceptedMinuteTitle, EARLIER_MINUTE_TITLE_PROMPTS, minuteTitleSourceHash, MINUTE_TITLE_PROMPT, standardMinuteTitleDates, validateMinuteTitle } from '../lib/minute-title-ai';
 
 process.loadEnvFile(path.join(process.cwd(), '.env'));
@@ -116,5 +117,6 @@ async function main() {
             data: { displayTitle: proposed, aiNormalizedTitle: proposed, aiTitleSourceHash: sourceHash } });
         console.log(`${result.count ? 'applied' : 'stale; skipped'} ${document.id}: ${proposed}`);
     }
+    console.log(`${await recordSlugs()} documents given a new address`);
 }
 main().catch(error => { console.error(error); process.exitCode = 1; }).finally(() => prisma.$disconnect());

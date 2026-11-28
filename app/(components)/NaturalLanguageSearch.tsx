@@ -18,6 +18,7 @@ import { proseLine } from "@/lib/cite";
 import { formatDateShort } from "@/lib/dates";
 import { documentKindLabel } from "@/lib/kinds";
 import type { MatchedDocument, QuestionAnswer, ReadingDocument } from "@/lib/search";
+import { documentPath } from "@/lib/document-path";
 
 import styles from "./NaturalLanguageSearch.module.css";
 
@@ -431,7 +432,7 @@ function Match({ match }: { match: MatchedDocument }) {
 
     return (
         <li>
-            <DocumentSearchLink href={`/documents/${match.id}`} target="_blank" rel="noopener noreferrer">
+            <DocumentSearchLink href={documentPath(match)} target="_blank" rel="noopener noreferrer">
                 {match.title}
                 <span className={styles.visuallyHidden}> (opens in a new tab)</span>
             </DocumentSearchLink>

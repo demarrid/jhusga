@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { documentPath } from "@/lib/document-path";
 
 import type { MeetingCounterpart, RelatedDocument, UnresolvedLink } from "@/server/documents";
 import { sessionOrdinal } from "@/config/session";
@@ -61,7 +62,7 @@ export default function RelatedDocuments({
                         <ul>
                             {counterpart.documents.map((document) => (
                                 <li key={document.id}>
-                                    <Link href={`/documents/${document.id}`}>
+                                    <Link href={documentPath(document)}>
                                         {document.title.trim()}
                                     </Link>
                                     <span className={styles.asideMeta}>
@@ -123,7 +124,7 @@ function RelatedList({
                     {documents.map((document) => (
                         <li key={document.id}>
                             <Link
-                                href={`/documents/${document.id}`}
+                                href={documentPath(document)}
                                 // The author's own link text is often more useful
                                 // than the Drive filename, so it is the label and
                                 // the filename moves to the tooltip.
@@ -156,7 +157,7 @@ function RelatedList({
                     ))}
                     {standaloneMatches.map(match => (
                         <li key={`${match.agendaId}:${match.sectionId}:${match.startOffset}`}>
-                            <Link href={`/documents/${match.agendaId}?version=latest#${match.sectionId}`}>{match.title}</Link>
+                            <Link href={`${match.agendaPath ?? `/documents/${match.agendaId}`}?version=latest#${match.sectionId}`}>{match.title}</Link>
                             <MinutesMatch match={match} />
                         </li>
                     ))}

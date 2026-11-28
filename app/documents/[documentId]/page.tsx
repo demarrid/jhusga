@@ -1,4 +1,7 @@
 import type { Metadata } from "next";
+import { notFound, permanentRedirect } from "next/navigation";
+
+import { resolveDocumentAddress } from "@/server/documents";
 
 import { DocumentPageBody, documentMetadata } from "./document-page";
 
@@ -10,6 +13,9 @@ import { DocumentPageBody, documentMetadata } from "./document-page";
  *
  * `?version=` and `?diff=` URLs are rewritten to ./version by proxy.ts.
  * Reading searchParams here would make every visit render on request again.
+ *
+ * The segment is a UUID or a slug (lib/slugs.ts). A document with a slug lives
+ * at it: its UUID and any slug an earlier title gave it redirect there.
  */
 export const revalidate = 3600;
 
@@ -20,10 +26,15 @@ export async function generateStaticParams(): Promise<Array<{ documentId: string
 
 export async function generateMetadata({ params }: PageProps<"/documents/[documentId]">): Promise<Metadata> {
     const { documentId } = await params;
-    return documentMetadata({ documentId });
+    const address = await resolveDocumentAddress(documentId);
+    if (!address) notFound();
+    return documentMetadata({ documentId: address.id });
 }
 
 export default async function DocumentPage({ params }: PageProps<"/documents/[documentId]">) {
     const { documentId } = await params;
-    return <DocumentPageBody documentId={documentId} />;
+    const address = await resolveDocumentAddress(documentId);
+    if (!address) notFound();
+    if (documentId !== address.canonical) permanentRedirect(`/documents/${address.canonical}`);
+    return <DocumentPageBody documentId={address.id} />;
 }

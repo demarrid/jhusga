@@ -3,6 +3,7 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import { prisma } from '../lib/prisma';
 import { canonicalTitle, standardTitles } from '../lib/titles';
 import { acceptedMinuteTitle } from '../lib/minute-title-ai';
+import { recordSlugs } from '../lib/slugs';
 import { SESSION_NUMBER } from '../config/sga';
 async function main() {
     const meetings = await prisma.document.findMany({ where: { kind: { startsWith: 'minutes.' } }, select: {
@@ -47,5 +48,6 @@ async function main() {
         if (!row || row.displayTitle !== proposed || row.title !== document.title || row.contentHash !== document.contentHash) throw new Error('Verification failed');
     }
     console.log(`Verified ${saved.length} display titles; original titles and content hashes preserved.`);
+    console.log(`${await recordSlugs()} documents given a new address`);
 }
 main().catch(error => { console.error(error); process.exitCode = 1; }).finally(() => prisma.$disconnect());

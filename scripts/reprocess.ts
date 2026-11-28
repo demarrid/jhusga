@@ -30,6 +30,7 @@ async function main() {
         rebuildReferences,
         recordDriveAccounts,
     } = await import("../lib/sync");
+    const { recordSlugs } = await import("../lib/slugs");
     const { recordAllDirectories } = await import("../lib/directory");
     const {
         applyManualNameAliases,
@@ -116,6 +117,7 @@ async function main() {
     const meetings = await recordMeetings();
     const dated = await recordDates();
     const renamed = await recordTitles();
+    const readdressed = await recordSlugs();
     const reclassified = await recordKinds();
     const references = await rebuildReferences();
     const driveAccounts = await recordDriveAccounts();
@@ -140,6 +142,7 @@ async function main() {
         `${directory.members} directory members (${directory.emails} emails, ${directory.offices} offices); ` +
         `${meetings.keyed} meeting documents (${meetings.paired} agenda/minutes pairs); ` +
         `${renamed} documents shown under a standardised name; ` +
+        `${readdressed} documents given a new address; ` +
         `${reclassified} documents reclassified; ` +
         `${reassigned} linked documents reassigned to the session they name; ` +
         `${dated} documents filed under a date they state themselves; ` +

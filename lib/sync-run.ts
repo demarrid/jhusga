@@ -39,6 +39,7 @@ import {
     recordTitles,
     refreshUnchangedFiles,
 } from "@/lib/sync";
+import { recordSlugs } from "@/lib/slugs";
 
 /**
  * A sync as a sequence of steps that survives being cut into pieces.
@@ -351,6 +352,8 @@ const STEPS: Step[] = [
         run: once(async (state) => { state.summary.documentsDated = await recordDates(); }),
     },
     { name: "titles", label: "Naming documents", needsMs: 10_000, run: once(() => recordTitles()) },
+    // After titles: a slug is made from the name the site shows.
+    { name: "slugs", label: "Giving documents their addresses", needsMs: 10_000, run: once(() => recordSlugs()) },
     { name: "kinds", label: "Classifying documents", needsMs: 10_000, run: once(() => recordKinds()) },
     {
         // Revisit held governing edits after the full evidence corpus is present.

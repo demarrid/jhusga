@@ -9,6 +9,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { prisma } from "../lib/prisma";
 import { withoutOrganizationName } from "../lib/minute-title-ai";
 import { invalidateArchiveCache } from "../lib/archive-cache";
+import { recordSlugs } from "../lib/slugs";
 
 async function main() {
     const apply = process.argv.includes("--apply");
@@ -38,6 +39,7 @@ async function main() {
         });
         if (!result.count) console.log(`stale; skipped ${document.id}`);
     }
+    console.log(`${await recordSlugs()} documents given a new address`);
     try { await invalidateArchiveCache(); } catch { /* outside Next: the deployment's cache expires on its own schedule */ }
     console.log("done");
 }

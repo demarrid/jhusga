@@ -25,6 +25,7 @@ import { buildSessionDirectory } from "@/lib/directory";
 import { prisma } from "@/lib/prisma";
 import { questionTerms, tsQueriesFor, tsQueryFor } from "@/lib/terms";
 import { parseTimeframe, withoutTimeframe } from "@/lib/when";
+import { documentPath } from "@/lib/document-path";
 import { Prisma } from "@prisma/client";
 
 /**
@@ -104,6 +105,8 @@ export type AnswerCitation = {
 
 export type MatchedDocument = {
     id: string;
+    /** The readable permalink segment, once the document has one. */
+    slug?: string | null;
     title: string;
     kind: string;
     sessionNumber: number | null;
@@ -993,19 +996,26 @@ async function matchesFrom(passages: RetrievedPassage[]): Promise<MatchedDocumen
 async function withSummaries(matches: MatchedDocument[]): Promise<MatchedDocument[]> {
     if (matches.length === 0) return matches;
 
-    const rows = await prisma.documentSummary.findMany({
-        where: {
-            documentId: { in: matches.map((match) => match.id) },
-            status: { in: ["fresh", "stale"] },
-            NOT: { content: "" },
-        },
-        select: { documentId: true, content: true },
-    });
+    const ids = matches.map((match) => match.id);
+    const [rows, addresses] = await Promise.all([
+        prisma.documentSummary.findMany({
+            where: {
+                documentId: { in: ids },
+                status: { in: ["fresh", "stale"] },
+                NOT: { content: "" },
+            },
+            select: { documentId: true, content: true },
+        }),
+        // The result links to the document by its permalink.
+        prisma.document.findMany({ where: { id: { in: ids } }, select: { id: true, slug: true } }),
+    ]);
 
     const byDocument = new Map(rows.map((row) => [row.documentId, row.content]));
+    const slugs = new Map(addresses.map((row) => [row.id, row.slug]));
 
     return matches.map((match) => ({
         ...match,
+        slug: slugs.get(match.id) ?? null,
         summary: byDocument.get(match.id) ?? "",
     }));
 }
@@ -1441,7 +1451,7 @@ async function citationsFor(answerId: string): Promise<AnswerCitation[]> {
                 select: {
                     content: true,
                     orphanedAt: true,
-                    document: { select: { id: true, title: true, displayTitle: true } },
+                    document: { select: { id: true, slug: true, title: true, displayTitle: true } },
                 },
             },
         },
@@ -1454,7 +1464,7 @@ async function citationsFor(answerId: string): Promise<AnswerCitation[]> {
         documentTitle:
             row.annotation.document.displayTitle || row.annotation.document.title,
         quote: row.annotation.content,
-        href: `/documents/${row.annotation.document.id}?version=latest#annotation-${row.annotationId}`,
+        href: `${documentPath(row.annotation.document)}?version=latest#annotation-${row.annotationId}`,
         orphaned: row.annotation.orphanedAt !== null,
     }));
 }

@@ -1,4 +1,4 @@
-import { currentEditions, editionDate, isSetAside, type EditionCandidate } from "../lib/editions";
+import { currentEditions, currentRulesBill, editionDate, isSetAside, type EditionCandidate } from "../lib/editions";
 
 let failures = 0;
 function check(label: string, condition: boolean, detail?: unknown) {
@@ -95,6 +95,20 @@ check("the stated date wins", editionDate({ title: "Bylaws April 2026", datedAt:
 check("a month in the filename", editionDate({ title: "JHU SGA Bylaws (Amended April 2026)", datedAt: null })?.toISOString() === "2026-04-01T12:00:00.000Z");
 check("a season in the filename", editionDate({ title: "Constitution Fall 2025", datedAt: null })?.toISOString() === "2025-08-01T12:00:00.000Z");
 check("an academic year is not an edition", editionDate({ title: "JHU SGA Bylaws 2026-2027", datedAt: null }) === null);
+
+console.log("currentRulesBill");
+
+const rules = [
+    doc("2122", "SGA Bill 2122.01 - Rules Bill", "bill.senate_rules", "", "2021-04-27T12:00:00Z", "2021-05-01T00:00:00Z"),
+    doc("passed", "S-B.114.04.21.26-1 Rules Bill", "bill.senate_rules", "", "2026-04-21T12:00:00Z", "2026-11-20T00:00:00Z"),
+    doc("amended", "S-B.114.04.21.26-1 Rules Bill (Amended November 3 2026)", "bill.senate_rules", "", "2026-04-21T12:00:00Z", "2026-11-04T00:00:00Z"),
+    doc("reform", "Procedural Clarification Reforms", "bill.senate_rules", "", "2026-10-27T12:00:00Z", "2026-11-03T00:00:00Z"),
+    doc("change", "SGA Bill 2122.14 - Rules Bill Amendment", "bill.senate_rules", "", "2027-01-25T12:00:00Z", "2027-01-25T00:00:00Z"),
+    doc("copy", "Copy of SGA-B-1819.13 - Rules Bill 2.0", "bill.senate_rules", "", "2028-09-04T12:00:00Z", "2028-09-04T00:00:00Z"),
+];
+check("the consolidated amended edition is the rules in force", currentRulesBill(rules)?.id === "amended", currentRulesBill(rules)?.id);
+check("amending bills and copies are never the rules", currentRulesBill(rules.filter(row => ["reform", "change", "copy"].includes(row.id))) === null);
+check("without an amended copy, the newest Rules Bill", currentRulesBill(rules.filter(row => row.id !== "amended"))?.id === "passed");
 
 console.log(failures === 0 ? "\nall checks passed" : `\n${failures} failure(s)`);
 process.exitCode = failures === 0 ? 0 : 1;

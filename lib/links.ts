@@ -166,7 +166,11 @@ export function extractDocumentLinks(markdown: string): DocumentLink[] {
     ].sort((a, b) => a.offset - b.offset);
 }
 
-/** Local archive links use document IDs rather than external storage IDs. */
+/**
+ * Links to this site's own document pages. `documentId` is the URL segment as
+ * written: a UUID, or a slug (current or retired) that callers resolve through
+ * DocumentSlug; see lib/slugs.ts.
+ */
 export function extractInternalDocumentLinks(markdown: string) {
     const links = linksFrom(markdown, "drive",
         /https?:\/\/(?:www\.)?jhusga\.org\/documents\/[^\s<>)\]"'`]+/gi,
@@ -175,7 +179,7 @@ export function extractInternalDocumentLinks(markdown: string) {
             if (!/^(?:https?:\/\/(?:www\.)?jhusga\.org)?\/documents\//i.test(cleaned)) return null;
             try {
                 const url = new URL(cleaned, "https://www.jhusga.org");
-                return /^\/documents\/([0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12})\/?$/i.exec(url.pathname)?.[1].toLowerCase() ?? null;
+                return /^\/documents\/([0-9a-z]+(?:-[0-9a-z]+)*)\/?$/i.exec(url.pathname)?.[1].toLowerCase() ?? null;
             } catch { return null; }
         });
     return links.map(({ fileId, text, offset, url }) => ({ documentId: fileId, text, offset, url }));
@@ -201,6 +205,8 @@ export type ReferenceEdge = {
  */
 export function resolveReferences(
     documents: { id: string; driveFileId: string; content: string }[],
+    /** Every slug a document has had (DocumentSlug), to its document ID. */
+    slugs: Map<string, string> = new Map(),
 ): ReferenceEdge[] {
     const byFileId = new Map(documents.map((document) => [document.driveFileId, document.id]));
     const ids = new Set(documents.map(document => document.id));
@@ -210,7 +216,8 @@ export function resolveReferences(
         let ordinal = 0;
         const targets = [
             ...extractDocumentLinks(document.content).map(link => ({ ...link, target: byFileId.get(link.fileId) })),
-            ...extractInternalDocumentLinks(document.content).map(link => ({ ...link, target: ids.has(link.documentId) ? link.documentId : undefined })),
+            ...extractInternalDocumentLinks(document.content).map(link => ({ ...link,
+                target: ids.has(link.documentId) ? link.documentId : slugs.get(link.documentId) })),
         ].sort((a, b) => a.offset - b.offset);
         const seen = new Set<string>();
         for (const link of targets) {
