@@ -533,6 +533,7 @@ type PlacedFinding = HistoryFindingItem & {
     document: CandidateDocument;
     date: Date | null;
     precision: ReturnType<typeof resolveFindingDate>["precision"];
+    until?: Date | null;
 };
 
 type MergedEvent = {
@@ -1170,8 +1171,8 @@ export async function generateHistoryTopic(slug: string, options: HistoryRunOpti
         if (!row || row.status !== "found" || row.promptHash !== findingHash(extractHash, document)) continue;
         const datable = { ...document, datedOnlyTo: coarse.get(document.id) };
         withReviewedFindings(document, row.findings as HistoryFindingItem[]).forEach((finding, index) => {
-            const { date, precision } = resolveFindingDate(finding.statedDate, datable, finding.quote);
-            placed.push({ ...finding, key: `${document.id}:${index}`, document, date, precision });
+            const { date, precision, until } = resolveFindingDate(finding.statedDate, datable, finding.quote);
+            placed.push({ ...finding, key: `${document.id}:${index}`, document, date, precision, until });
         });
     }
     result.findings = placed.length;

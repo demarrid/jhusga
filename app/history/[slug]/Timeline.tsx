@@ -1493,9 +1493,16 @@ function EventPanel({
     backCount: number | null;
     onBack: () => void;
 }) {
+    // One panel for the whole visit: stepping swaps its content in place, so the
+    // slide-in plays only when the panel opens. Keying it by event would remount
+    // it, replaying the animation on every Earlier/Later.
+    const ref = useRef<HTMLElement>(null);
+    useEffect(() => {
+        ref.current?.scrollTo({ top: 0 });
+    }, [event.id]);
     return (
         <aside
-            key={event.id}
+            ref={ref}
             data-timeline-panel
             className={styles.panel}
             aria-labelledby={`timeline-panel-${event.id}`}

@@ -39,7 +39,9 @@ type ReviewedFindingDate = {
     quotePattern: RegExp;
     /** null places the finding as undated, for a source too vague to date. */
     date: string | null;
-    precision: "day" | "month" | "session" | "approximate";
+    precision: "day" | "month" | "year" | "session" | "approximate";
+    /** Closes a circa range: the event spans `date` to this. */
+    until?: string;
     note: string;
 };
 
@@ -60,9 +62,13 @@ export const HISTORY_FINDING_DATES: ReviewedFindingDate[] = [
     {
         documentId: TRAINING_HISTORY,
         quotePattern: /Emergence of SGA website|earliest known use of SGA email/i,
-        date: null,
-        precision: "approximate",
-        note: "Undated: the SGA's 2019 transition-training history places this only in \"the 2000s\".",
+        date: "2006-07-01T12:00:00.000Z",
+        precision: "year",
+        until: "2009-07-01T12:00:00.000Z",
+        note: "Dated c. 2006–2009. The SGA's 2019 transition-training history says only \"the 2000s\". In May 2006 the " +
+            "outgoing Student Council president wrote that the promised StuCo Web site had not been built " +
+            "([column](/documents/ec6da80b-ec3e-44d1-aaab-11ecf22a4922?version=latest)); by September 2009 the News-Letter " +
+            "cites \"the SGA Web site\" ([article](/documents/4f1525ef-dfc7-4f96-a08e-1d49b8000068?version=latest)).",
     },
     ...TRAINING_HISTORY_SESSIONS.map(([quotePattern, year]) => ({
         documentId: TRAINING_HISTORY,

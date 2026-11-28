@@ -699,6 +699,21 @@
     "label": "c. 1925–1935",
     "precision": "approximate",
     "date": "1925-01-01T12:00:00.000Z",
-    "sourceKey": "1NLL76AHW809268d2oJxo-39nZJllmYpL"
+    "sourceKey": "1NLL76AHW809268d2oJxo-39nZJllmYpL",
+    "until": "1935"
+  },
+  "75030040-6539-40c8-a35d-9a04e710e05e": {
+    "label": "c. 1965–1970",
+    "precision": "approximate",
+    "date": "1965-01-01T12:00:00.000Z",
+    "until": "1970",
+    "sourceKey": "1NSVn1bvd8lmDeCKfNCJ8lskGPo5za8gc"
+  },
+  "4b9e1b26-bb11-4422-8d00-a5d0bb11d36c": {
+    "label": "c. 1989–1992",
+    "precision": "approximate",
+    "date": "1989-01-01T12:00:00.000Z",
+    "until": "1992",
+    "sourceKey": "1HQxCkPsoK3jGqqqMWjLzoKdNYXJ6bZ8c"
   }
 }

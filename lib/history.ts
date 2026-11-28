@@ -209,7 +209,8 @@ export type DatableDocument = {
     datedOnlyTo?: "session" | "month" | "year";
 };
 
-export type ResolvedDate = { date: Date | null; precision: HistoryDatePrecision };
+/**  closes a reviewed circa range ("c. 1925–1935"): the event spans it. */
+export type ResolvedDate = { date: Date | null; precision: HistoryDatePrecision; until?: Date | null };
 
 const PRECISION_RANK: Record<HistoryDatePrecision, number> = {
     day: 0,
@@ -240,7 +241,13 @@ const FUTURE_SLACK_MS = 366 * 24 * 60 * 60 * 1000;
  */
 export function resolveFindingDate(statedDate: string | null, document: DatableDocument, quote = ""): ResolvedDate {
     const reviewed = reviewedFindingDate(document.id, quote);
-    if (reviewed) return { date: reviewed.date ? new Date(reviewed.date) : null, precision: reviewed.precision };
+    if (reviewed) {
+        return {
+            date: reviewed.date ? new Date(reviewed.date) : null,
+            precision: reviewed.precision,
+            until: reviewed.until ? new Date(reviewed.until) : null,
+        };
+    }
     const own = documentDate(document);
 
     const stated = statedDate ? parseStatedDate(statedDate) : null;
@@ -303,6 +310,16 @@ function parseStatedDate(value: string): { date: Date; precision: HistoryDatePre
 }
 
 function documentDate(document: DatableDocument): ResolvedDate {
+    // A reviewed circa range outranks the single year the archive sorts it by.
+    const circa = ARCHIVE_DATE_PRECISION[document.id];
+    if (circa?.precision === "approximate") {
+        const from = new Date(circa.date).getUTCFullYear();
+        return {
+            date: utcNoon(from, 7, 1),
+            precision: "year",
+            until: circa.until ? utcNoon(Number(circa.until.slice(0, 4)), 7, 1) : null,
+        };
+    }
     if (document.datedAt && document.datedOnlyTo) {
         const at = document.datedAt;
         if (document.datedOnlyTo === "month") return { date: utcNoon(at.getUTCFullYear(), at.getUTCMonth() + 1, 15), precision: "month" };
@@ -312,7 +329,7 @@ function documentDate(document: DatableDocument): ResolvedDate {
     }
     if (document.datedAt) {
         const established = ARCHIVE_DATE_PRECISION[document.id]?.precision;
-        if (established === "year" || established === "approximate") {
+        if (established === "year") {
             return { date: utcNoon(document.datedAt.getUTCFullYear(), 7, 1), precision: "year" };
         }
         if (established === "month") {
@@ -389,7 +406,7 @@ export function historySpanLabel(
     return `${from} – ${historyDateLabel(end, precision, options)}`;
 }
 
-export type DatedFinding = { date: Date | null; precision: HistoryDatePrecision };
+export type DatedFinding = { date: Date | null; precision: HistoryDatePrecision; until?: Date | null };
 
 /**
  * An event's place on the timeline, from the findings merged into it.
@@ -403,7 +420,7 @@ export function eventSpan(findings: DatedFinding[]): {
     endedAt: Date | null;
     precision: HistoryDatePrecision;
 } {
-    const dated = findings.filter((finding): finding is { date: Date; precision: HistoryDatePrecision } =>
+    const dated = findings.filter((finding): finding is { date: Date; precision: HistoryDatePrecision; until?: Date | null } =>
         finding.date !== null,
     );
     if (dated.length === 0) return { occurredAt: null, endedAt: null, precision: "approximate" };
@@ -412,7 +429,7 @@ export function eventSpan(findings: DatedFinding[]): {
     const tier = dated.filter((finding) => precisionRank(finding.precision) === best);
     const times = tier.map((finding) => finding.date.getTime());
     const start = Math.min(...times);
-    const end = Math.max(...times);
+    const end = Math.max(...times, ...tier.flatMap((finding) => finding.until ? [finding.until.getTime()] : []));
 
     return {
         occurredAt: new Date(start),
