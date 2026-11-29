@@ -57,7 +57,10 @@ async function main() {
     const { getDocument, getPeopleInUse, getOfficesInUse, getContributorRolesInUse, getDocumentKindsInUse } = await import("../server/documents");
     const filters = [getPeopleInUse, getOfficesInUse, getContributorRolesInUse, getDocumentKindsInUse];
     const { getContactDirectory } = await import("../server/contact");
-    const { ARCHIVE_CACHE_SECONDS, DIRECTORY_CACHE_SECONDS, ARCHIVE_CACHE_TAG, invalidateArchiveCache } = await import("../lib/archive-cache");
+    const {
+        ARCHIVE_CACHE_SECONDS, DIRECTORY_CACHE_SECONDS, ARCHIVE_CACHE_TAG, invalidateArchiveCache,
+        DOCUMENT_CACHE_SECONDS, DOCUMENT_PAGES_TAG, documentCacheTag, invalidateDocument, invalidateAfterSyncSlice,
+    } = await import("../lib/archive-cache");
     const { workAsyncStorage } = await import("next/dist/server/app-render/work-async-storage.external");
 
     async function renderHomepage() {
@@ -128,8 +131,41 @@ async function main() {
         await filter(114);
         assert.equal(reads, before + 1, "sync invalidation must refresh each filter");
     }
+    // Document pages are not archive-derived: a slice, cron or refresh that
+    // expires the archive leaves every document page cached.
+    const original = detail.content;
     detail.content = "Updated published funding bill.";
-    assert.equal((await getDocument("detail"))?.content, detail.content, "sync invalidation refreshes document text");
+    assert.equal((await getDocument("detail"))?.content, original, "archive invalidation must leave document pages cached");
+    const detailEntry = [...entries.values()].find(entry => entry.tags.includes(documentCacheTag("detail")));
+    assert.deepEqual(detailEntry?.tags, [DOCUMENT_PAGES_TAG, documentCacheTag("detail")],
+        "a document read must carry its own tag and the document pages' tag, not the archive's");
+    assert.equal((detailEntry?.value as { revalidate: number }).revalidate, DOCUMENT_CACHE_SECONDS);
+
+    const expire = (run: () => void) => {
+        const recorded = { incrementalCache: backend, pendingRevalidatedTags: [] as { tag: string; profile: unknown }[] };
+        workAsyncStorage.run(recorded as unknown as Parameters<typeof workAsyncStorage.run>[0], run);
+        for (const { profile } of recorded.pendingRevalidatedTags) assert.deepEqual(profile, { expire: 0 });
+        const tags = recorded.pendingRevalidatedTags.map(({ tag }) => tag);
+        for (const [key, entry] of entries) {
+            if (entry.tags.some(tag => tags.includes(tag))) entries.delete(key);
+        }
+        return tags;
+    };
+    // A run still going expires the lists, not the document pages.
+    assert.deepEqual(expire(() => invalidateAfterSyncSlice("more")), [ARCHIVE_CACHE_TAG]);
+    assert.deepEqual(expire(() => invalidateAfterSyncSlice("busy")), [ARCHIVE_CACHE_TAG]);
+    assert.equal((await getDocument("detail"))?.content, original, "a slice mid-run must leave document pages cached");
+    // Another document's refresh leaves this one cached; its own expires it.
+    assert.deepEqual(expire(() => invalidateDocument("different-id")), [documentCacheTag("different-id")]);
+    assert.equal((await getDocument("detail"))?.content, original, "refreshing one document must leave the others cached");
+    assert.deepEqual(expire(() => invalidateDocument("detail")), [documentCacheTag("detail")]);
+    assert.equal((await getDocument("detail"))?.content, detail.content, "a refresh that changed a document refreshes its text");
+    // The end of a run, however it ends, expires every document page.
+    for (const outcome of ["finished", "failed", undefined]) {
+        detail.content = `Published funding bill, ${outcome ?? "threw"}.`;
+        assert.deepEqual(expire(() => invalidateAfterSyncSlice(outcome)), [ARCHIVE_CACHE_TAG, DOCUMENT_PAGES_TAG]);
+        assert.equal((await getDocument("detail"))?.content, detail.content, "the end of a sync run refreshes document text");
+    }
     const beforeInvalidation = reads;
     await getRecentActivity();
     await getContactDirectory(114);

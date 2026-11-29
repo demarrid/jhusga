@@ -1,6 +1,6 @@
 import { after } from "next/server";
 
-import { invalidateArchiveCache } from "@/lib/archive-cache";
+import { invalidateAfterSyncSlice } from "@/lib/archive-cache";
 import { MANUAL_SYNC_COOLDOWN_MS, manualSyncEnabled } from "@/config/sync";
 import { demoModeEnabled } from "@/lib/data-mode";
 import { prisma } from "@/lib/prisma";
@@ -57,10 +57,11 @@ function minutes(ms: number): string {
 function work(runId: string, request: Request) {
     const origin = new URL(request.url).origin;
     after(async () => {
+        let outcome: string | undefined;
         try {
-            await continueSyncRun(runId, origin);
+            outcome = await continueSyncRun(runId, origin);
         } finally {
-            invalidateArchiveCache();
+            invalidateAfterSyncSlice(outcome);
         }
     });
 }

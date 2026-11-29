@@ -7,11 +7,23 @@ const nextConfig: NextConfig = {
   // force (lib/document-path.ts). The mapping itself never changes, so the
   // redirect is permanent; the document behind the alias is what moves.
   redirects() {
-    return DOCUMENT_ALIASES.map((alias) => ({
-      source: `/${alias}`,
-      destination: `/documents/${alias}`,
-      permanent: true,
-    }));
+    return [
+      ...DOCUMENT_ALIASES.map((alias) => ({
+        source: `/${alias}`,
+        destination: `/documents/${alias}`,
+        permanent: true,
+      })),
+      // A trailing backslash, as in /discussion%5C from a mangled link,
+      // matches no app route, and the production launcher then looks for a
+      // pages-router module and answers 500. Send it to the address without
+      // the backslash. A literal backslash is normalized before this; only the
+      // encoded one gets this far.
+      {
+        source: "/:path(.*)%5C",
+        destination: "/:path",
+        permanent: true,
+      },
+    ];
   },
 };
 

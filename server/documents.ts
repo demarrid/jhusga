@@ -6,7 +6,13 @@ import { loadDocumentImages } from "@/lib/document-media";
 import type { DocumentImage } from "@/lib/document-images";
 import { sanitizeExport } from "@/lib/markdown";
 import { unstable_cache } from "next/cache";
-import { ARCHIVE_CACHE_SECONDS, ARCHIVE_CACHE_TAG } from "@/lib/archive-cache";
+import {
+    ARCHIVE_CACHE_SECONDS,
+    ARCHIVE_CACHE_TAG,
+    DOCUMENT_CACHE_SECONDS,
+    DOCUMENT_PAGES_TAG,
+    documentCacheTags,
+} from "@/lib/archive-cache";
 import { SESSION_NUMBER } from "@/config/sga";
 import { LEGISLATION_EDITIONS } from "@/config/legislation-editions";
 import { findQuote } from "@/lib/anchor";
@@ -738,16 +744,17 @@ async function markSiteSeals(images: DocumentImage[]): Promise<DocumentImage[]> 
 /** How far into a document a letterhead seal can sit. */
 const SEAL_SEARCH_CHARACTERS = 600;
 
-const cachedDocument = unstable_cache(
+// Built per call so the entry carries this document's tag (lib/archive-cache.ts).
+const cachedDocument = (documentId: string) => unstable_cache(
     loadDocument,
-    // v5: images carry `seal`. v6: documents carry `slug`.
-    ["document-detail-v6"],
-    { tags: [ARCHIVE_CACHE_TAG], revalidate: ARCHIVE_CACHE_SECONDS },
+    // v5: images carry `seal`. v6: documents carry `slug`. v7: document tags.
+    ["document-detail-v7"],
+    { tags: documentCacheTags(documentId), revalidate: DOCUMENT_CACHE_SECONDS },
 );
 
 export async function getDocument(documentId: string): Promise<DocumentDetail | null> {
     if (demoModeEnabled()) return demoDocument(documentId);
-    const document = await cachedDocument(documentId);
+    const document = await cachedDocument(documentId)(documentId);
     if (!document) return null;
     return hydrateDocumentDetail(document);
 }
@@ -1164,8 +1171,10 @@ async function loadDocumentAddress(segment: string): Promise<DocumentAddress | n
 
 const cachedDocumentAddress = unstable_cache(
     loadDocumentAddress,
-    ["document-address-v3"],
-    { tags: [ARCHIVE_CACHE_TAG], revalidate: ARCHIVE_CACHE_SECONDS },
+    // v4: document pages' tag. Keyed by address, not document, so a sync run
+    // expiring every document page is what moves a slug or an alias.
+    ["document-address-v4"],
+    { tags: [DOCUMENT_PAGES_TAG], revalidate: DOCUMENT_CACHE_SECONDS },
 );
 
 /**

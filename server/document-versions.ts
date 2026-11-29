@@ -1,5 +1,5 @@
 import { unstable_cache } from "next/cache";
-import { ARCHIVE_CACHE_TAG, ARCHIVE_CACHE_SECONDS } from "@/lib/archive-cache";
+import { DOCUMENT_CACHE_SECONDS, documentCacheTags } from "@/lib/archive-cache";
 import { isSecondaryKind } from "@/lib/kinds";
 import { prisma } from "@/lib/prisma";
 import { demoModeEnabled } from "@/lib/data-mode";
@@ -9,13 +9,15 @@ import { isPersonalDocument, redactPersonalData } from "@/lib/archive-redaction"
 import { mergeUnchangedVersions, selectDocumentVersion, sortVersionOccurrences, versionCutoffDate, versionOptions } from "@/lib/document-versions";
 import { loadDocument, hydrateDocumentDetail, type DocumentDetail } from "@/server/documents";
 
-const cachedVersionedDocument = unstable_cache(loadVersionedDocument,
-    ["versioned-document-v2"], { tags: [ARCHIVE_CACHE_TAG], revalidate: ARCHIVE_CACHE_SECONDS });
+// Built per call so the entry, and the page rendered from it, carries this
+// document's tag (lib/archive-cache.ts). v3: document tags, not the archive's.
+const cachedVersionedDocument = (documentId: string) => unstable_cache(loadVersionedDocument,
+    ["versioned-document-v3"], { tags: documentCacheTags(documentId), revalidate: DOCUMENT_CACHE_SECONDS });
 
 /** Cache the whole selected view, including version options and historical reads. */
 export async function getVersionedDocument(documentId: string, requested?: string) {
     if (demoModeEnabled()) return loadVersionedDocument(documentId, requested);
-    const view = await cachedVersionedDocument(documentId, requested ?? "");
+    const view = await cachedVersionedDocument(documentId)(documentId, requested ?? "");
     return view ? { ...view, document: hydrateDocumentDetail(view.document) } : null;
 }
 
@@ -70,17 +72,17 @@ function demoVersion(document: DocumentDetail, id: string): DocumentDetail {
 export async function getDocumentVersionContent(document: DocumentDetail, versionId: string) {
     if (isSecondaryKind(document.kind) || document.discoveredVia === "archive") return null;
     if (demoModeEnabled()) return demoVersion(document, versionId).content;
-    return cachedVersionContent(document.id, versionId);
+    return cachedVersionContent(document.id)(document.id, versionId);
 }
 
-const cachedVersionContent = unstable_cache(async (documentId: string, versionId: string) => {
+const cachedVersionContent = (tagged: string) => unstable_cache(async (documentId: string, versionId: string) => {
     const version = await prisma.documentVersion.findFirst({
         where: { id: versionId, status: "published", revision: { documentId } },
         select: { revision: { select: { content: true, document: { select: { title: true } } } } },
     });
     // Compared against filtered text, so an old snapshot shows no more than it.
     return version ? redactPersonalData(version.revision.content, { personal: isPersonalDocument(version.revision.document.title) }) : null;
-}, ["version-content-v2"], { tags: [ARCHIVE_CACHE_TAG], revalidate: ARCHIVE_CACHE_SECONDS });
+}, ["version-content-v3"], { tags: documentCacheTags(tagged), revalidate: DOCUMENT_CACHE_SECONDS });
 
 
 /** Always fresh after source refresh; never render a whole document to read an ID. */

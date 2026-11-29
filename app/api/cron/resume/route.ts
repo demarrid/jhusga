@@ -1,6 +1,6 @@
 import { after } from "next/server";
 
-import { invalidateArchiveCache } from "@/lib/archive-cache";
+import { invalidateAfterSyncSlice } from "@/lib/archive-cache";
 import { hasCronSecret } from "@/lib/cron-auth";
 import { continueSyncRun, stalledSyncRun } from "@/lib/sync-run";
 
@@ -38,10 +38,11 @@ export async function GET(request: Request) {
 
     const origin = new URL(request.url).origin;
     after(async () => {
+        let outcome: string | undefined;
         try {
-            await continueSyncRun(run.id, origin);
+            outcome = await continueSyncRun(run.id, origin);
         } finally {
-            invalidateArchiveCache();
+            invalidateAfterSyncSlice(outcome);
         }
     });
 

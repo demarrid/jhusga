@@ -7,9 +7,11 @@ import { DocumentPageBody, documentMetadata } from "./document-page";
 
 /*
  * The latest version of a document, cached (ISR) so repeat visits and crawlers
- * are served without rendering. Archive updates expire it through the
- * `archive-derived` tag its data reads carry (lib/archive-cache.ts), and the
- * data cache's own lifetime bounds how stale it can get after CLI changes.
+ * are served without rendering. Its data reads carry this document's tags, not
+ * the archive's (lib/archive-cache.ts): a visit refresh that changes the
+ * document expires it, and so does the end of every sync run. The day-long
+ * lifetime only bounds how stale it can get after CLI changes; at an hour,
+ * crawlers walking the archive rendered nearly every page they reached.
  *
  * `?version=` and `?diff=` URLs are rewritten to ./version by proxy.ts.
  * Reading searchParams here would make every visit render on request again.
@@ -17,7 +19,8 @@ import { DocumentPageBody, documentMetadata } from "./document-page";
  * The segment is a UUID or a slug (lib/slugs.ts). A document with a slug lives
  * at it: its UUID and any slug an earlier title gave it redirect there.
  */
-export const revalidate = 3600;
+// DOCUMENT_CACHE_SECONDS, which the reads use too; a segment config has to be a literal.
+export const revalidate = 86400;
 
 // Nothing is prerendered at build; each document is rendered on its first visit.
 export async function generateStaticParams(): Promise<Array<{ documentId: string }>> {
@@ -28,6 +31,10 @@ export async function generateMetadata({ params }: PageProps<"/documents/[docume
     const { documentId } = await params;
     const address = await resolveDocumentAddress(documentId);
     if (!address) notFound();
+    // A UUID or old slug only redirects. Redirect before the metadata reads
+    // the whole document, which crawlers following old links made the
+    // costliest part of a redirect.
+    if (documentId !== address.canonical) permanentRedirect(`/documents/${address.canonical}`);
     return documentMetadata({ documentId: address.id });
 }
 
