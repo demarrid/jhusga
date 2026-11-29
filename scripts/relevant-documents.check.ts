@@ -121,11 +121,13 @@ const completeReports = meetingOutline([], reportsMatches, [], [], {
 assert.equal(completeReports[0].title, "Reports");
 assert.equal(completeReports[0].children[0].children.length, 2);
 assert.equal(completeReports[0].children[0].children[0].href, reportsMatches[0].minutesHref);
-assert.ok(completeReports[0].children.find(row => row.title === "Advisor Report")?.href?.startsWith("/documents/reports-agenda?version=latest#section-"));
-assert.equal(completeReports.at(-1)?.title, "Closing and Adjournment");
+// The outline of the minutes navigates the minutes: agenda items the minutes
+// never reach are left out, not sent to the agenda.
+assert.ok(!completeReports[0].children.some(row => row.title === "Advisor Report"));
+assert.ok(!JSON.stringify(completeReports).includes("/documents/reports-agenda"));
+assert.equal(completeReports.length, 1);
 const noMatches = meetingOutline([], [], [], [], { id: "a", sections: documentSections(agenda) });
-assert.equal(noMatches.length, documentSections(agenda).length);
-assert.ok(noMatches.every(row => row.href?.startsWith("/documents/a?version=latest#")));
+assert.equal(noMatches.length, 0);
 const withAuthored = meetingOutline(authored, enriched, [], [], { id: "agenda", sections: documentSections(agenda) });
 const flattenOutline = (rows: DocumentSection[]): DocumentSection[] => rows.flatMap(row => [row, ...flattenOutline(row.children)]);
 assert.equal(flattenOutline(withAuthored).filter(row => row.title === "First Reading").length, 1);
@@ -150,9 +152,9 @@ const linkedSections = agendaOutlineWithLinks(linkedAgenda, link => ({
 const withoutMapping = meetingOutline([], [], [{ ...doc("cafe"), title: "Cafe funding bill" }], [], { id: "agenda", sections: linkedSections });
 const linkedRows = flattenOutline(withoutMapping);
 assert.equal(linkedRows.filter(row => row.documentLinks?.some(link => link.href === "/documents/cafe")).length, 2);
-assert.ok(linkedRows.find(row => row.title === "External report")?.documentLinks?.[0].href.startsWith("https://docs.google.com/"));
+assert.ok(linkedRows.find(row => row.title === "Second Reading")?.documentLinks?.some(link => link.href.startsWith("https://docs.google.com/")));
 assert.ok(!linkedRows.some(row => row.id === "linked-documents"));
-assert.ok(linkedRows.every(row => row.href?.startsWith("/documents/agenda?version=latest#")));
+assert.ok(linkedRows.every(row => row.group && !row.href));
 const linkedItem = agendaItems(linkedAgenda).find(row => row.title === "Cafe funding bill")!;
 const withMapping = meetingOutline([], [{ agendaId: "agenda", sectionId: linkedItem.id, title: linkedItem.title,
     quote: "a sufficiently long passage", startOffset: 0, minutesHref: "#minutes-0", ancestors: [{ id: linkedSections[0].id, title: linkedSections[0].title }] }], [], [], { id: "agenda", sections: linkedSections });
@@ -160,3 +162,36 @@ const mappedItem = flattenOutline(withMapping).find(row => row.href === "#minute
 assert.equal(mappedItem?.documentLinks?.[0].href, "/documents/cafe");
 assert.equal(mappedItem?.documentLinks?.length, 1);
 console.log("Agenda document links survive absent and partial minutes mappings.");
+
+// October 6, 2026: no generated mapping, and the minutes title the agenda's
+// items in their own words. Each item lands on its heading in the minutes,
+// no heading is listed twice, and nothing in the outline leaves the page.
+const octoberAgenda = `1. **Call to Order & Roll Call**
+2. **Reports**
+   1. **Cabinet Reports:**
+   2. **Advisor Report:**
+   3. **Senator Reports Initiatives Updates:**
+3. **First Reading**
+   1. **[Survey Tabling Bill](https://docs.google.com/document/d/1pxaYyqDal0SdsOSXyfJp-zXRFpy8EtawxKHM6u7XFwg/edit)** - Student Services Chair Veda Kommineni
+4. **Second Reading**
+   1. **[Nutrition Tabling Supplies Funding Bill](${url})** - HSS Chair Tanisha Taneja
+   2. **[Sexual Assault Awareness Tabling](https://docs.google.com/document/d/1OhBTh0254vm7wawYwoFL9vFW1IwKyJH-PFRXMLBFELU/edit)** - Student Services Chair Veda Kommineni`;
+const octoberMinutes: DocumentSection[] = [{ id: "section-0", title: "7:10 p.m. — Meeting called to order", children: [
+    { id: "section-3481", title: "Office of Institutional Equity", children: [] },
+    { id: "section-36459", title: "Cabinet reports", children: [] },
+    { id: "section-41293", title: "Senator Reports", children: [] },
+    { id: "section-65312", title: "Committee Chair Presentations", children: [] },
+    { id: "section-78384", title: "Nutrition Tabling", children: [] },
+    { id: "section-79203", title: "Consent Banner", children: [] },
+] }];
+const october = meetingOutline(octoberMinutes, [], [], [], { id: "october-agenda", sections: agendaOutlineWithLinks(octoberAgenda, link => ({ title: link.text, href: link.url })) });
+const octoberRows = flattenOutline(october);
+assert.ok(octoberRows.every(row => row.group ? !row.href : (row.href ?? "#" + row.id).startsWith("#section-")));
+assert.deepEqual(octoberRows.filter(row => !row.group).map(row => row.id).sort(), octoberMinutes.flatMap(row => [row, ...row.children]).map(row => row.id).sort());
+assert.deepEqual(october.map(row => row.title), ["7:10 p.m. — Meeting called to order", "Reports", "Committee Chair Presentations", "First Reading", "Second Reading"]);
+assert.deepEqual(october[0].children.map(row => row.title), ["Office of Institutional Equity"]);
+assert.deepEqual(october[1].children.map(row => row.title), ["Cabinet reports", "Senator Reports"]);
+assert.deepEqual(october[3].documentLinks?.map(link => link.title), ["Survey Tabling Bill"]);
+assert.deepEqual(october[4].children.map(row => row.title), ["Nutrition Tabling", "Consent Banner"]);
+assert.equal(october[4].children[0].documentLinks?.[0].href, url);
+console.log("Unmapped minutes outlines stay within the minutes.");
