@@ -1,5 +1,6 @@
 import { extractContributors, nameKey, type ContributorRole } from "@/lib/contributors";
 import { diminutiveCandidates, givenNameCandidates, isShortForm, nameTokens, surnameCandidates, type RegularPerson } from "@/lib/names";
+import { isScholarlyText } from "@/lib/citations";
 
 /** Contributor rows written by `npm run people -- --short`. A later full extraction does not delete them. */
 export const SHORT_SOURCE = "short";
@@ -207,6 +208,10 @@ export function shortNameMentions(
     }
     // The parser's reading of a name wins: it says why the line names them.
     const parsed = new Set([...found.values()].map((person) => `${nameKey(person.name)}\n${person.role}`));
+    // In a literature review, the AI's one-word names are cited authors or
+    // study subjects: "Sanders, et al." or "a mistake on Natalie's part" is no
+    // senator. Its labelled lines above still count.
+    if (isScholarlyText(text)) return [...found.values()];
     for (const person of discovered) {
         if (!isShortForm(person.name) || !person.evidence.trim()) continue;
         const token = nameKey(person.name);

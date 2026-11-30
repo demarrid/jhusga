@@ -180,3 +180,15 @@ assert.equal(matchShortName("Wilson", [{ id: "woodrow", name: "Woodrow Wilson", 
     appearances: [{ sessionNumber: 106, datedAt: new Date("2018-03-25T12:00:00.000Z"), evidence: "We hark back to the words of Woodrow Wilson" }] }],
     { asOf: new Date("2018-04-03T12:00:00.000Z"), sessionNumber: 106, text: "Met with Dean Wilson", evidence: "Met with Dean Wilson" }), null,
     "someone the archive only ever mentions needs their full name in this document");
+
+// A literature review names cited authors and study subjects, not senators.
+{
+    const review = Array.from({ length: 15 }, (_, at) => `Finding ${at} (Author${String.fromCharCode(65 + at)} & Coauthor, 20${10 + at}).`).join("\n")
+        + "\nParticipants judged it a mistake on Natalie’s part (2.5%; n = 3).";
+    assert.deepEqual(shortNameMentions(review, "Sexual Violence - Writeup", "reference", [
+        { name: "Natalie", role: "mentioned", evidence: "a mistake on Natalie’s part (2.5%; n = 3)" },
+    ]).filter((mention) => mention.role !== "author"), [], "one-word AI names in a scholarly text are not linked");
+    assert.equal(shortNameMentions("Rain: I can help.", "Notes", "notes", [
+        { name: "Rain", role: "interlocutor", evidence: "Rain: I can help." },
+    ]).length, 1, "an ordinary document still links them");
+}

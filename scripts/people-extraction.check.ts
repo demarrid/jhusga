@@ -54,13 +54,16 @@ async function main() {
         ['A. Murphy', 'influencing police training outcomes (A. Murphy & Hine, 2019).'],
         ['Cook Craig', '(e.g., Bringing in the Bystander; Banyard, Moynihan, & Plante, 2007; or, Green Dot; Cook Craig et al., in press) utilize'],
         ['Olafson', 'as reported elsewhere (Olafson, 2011).'],
+        ['Sanders', '(Jozkowski, Sanders, et al., 2014, pp. 443–444)'],
+        ['Campbell', '(Campbell et al., 2020; Campbell & Lapsey, 2021'],
+        ['Peterson', 'feelings of consent (as suggested by Peterson and Muehlenhard, 2007\\) on external indicators'],
         ['Jane Doe', 'undergraduate Jane Doe of Cornell University'],
     ];
     const citedRejections: PeopleRejection[] = [];
     const citedText = cited.map(([, evidence]) => evidence).join('\n');
     assert.deepEqual(parseExtractedPeople({ people: cited.map(([name, evidence]) => ({ name, role: 'mentioned', evidence })) },
         citedText, row => citedRejections.push(row)), []);
-    assert.deepEqual(citedRejections.map(row => row.reason), [...Array(6).fill('Name appears only as a cited author'), 'Placeholder name']);
+    assert.deepEqual(citedRejections.map(row => row.reason), [...Array(9).fill('Name appears only as a cited author'), 'Placeholder name']);
     const kept = [
         ['Julia Lee', 'Senators present: Julia Lee (2027), Paul Woo (2028).'],
         ['Paul', 'Paul: I can review the bill (2026 edition) tonight.'],
