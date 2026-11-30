@@ -295,6 +295,59 @@ check(
     at("IA Meeting Minutes 09.22.2026", `${IA}/Shreemann's Folder`, 114),
 );
 
+console.log("\nwhat a file is");
+
+// Lines that read as three people speaking. A real glossary: the OIE's 2025
+// annual report, saved as "2025-OIE-Annual-Report-11.05.2026.pdf" into a
+// member's folder under Internal Affairs, was titled that committee's minutes
+// for 11/05/26.
+const GLOSSARY =
+    "Complainant: The alleged victim of sexual misconduct or other protected-class discrimination\n" +
+    "Respondent: The person alleged to have engaged in sexual misconduct or other discrimination\n" +
+    "Case: A report becomes a case only after it is determined that OIE has authority\n";
+const MEMBER = `${IA}/Demarri's Folder/Documents to Reference`;
+const report = { title: "2025-OIE-Annual-Report-11.05.2026.pdf", sessionNumber: 114, content: GLOSSARY };
+check(
+    "a report is never a meeting's minutes, whatever its text reads like",
+    meetingFor({ ...report, folderPath: IA, kind: "report" }).role === "",
+    meetingFor({ ...report, folderPath: IA, kind: "report" }),
+);
+check(
+    "speaker turns do not make a member's own files the committee's minutes",
+    meetingFor({ ...report, folderPath: MEMBER, kind: "unknown" }).key === "",
+    meetingFor({ ...report, folderPath: MEMBER, kind: "unknown" }),
+);
+check(
+    "speaker turns still make minutes of a Senate meeting titled as nothing else",
+    meetingFor({ title: "Senate Meeting #18", folderPath: "General SGA/General Body Meetings", sessionNumber: 111, kind: "minutes.senate", content: GLOSSARY }).key ===
+    "111:senate:18",
+    meetingFor({ title: "Senate Meeting #18", folderPath: "General SGA/General Body Meetings", sessionNumber: 111, kind: "minutes.senate", content: GLOSSARY }),
+);
+// A real file: an event template filed among the committee's minutes.
+const STUDENT_SERVICES = "Archives/2018-2019/Committees/Committee on Student Services";
+check(
+    "a template in a committee's folder is not its minutes",
+    meetingFor({ title: "Dunk Tank (1.4.19)", folderPath: STUDENT_SERVICES, sessionNumber: 106, kind: "template" }).key === "",
+    meetingFor({ title: "Dunk Tank (1.4.19)", folderPath: STUDENT_SERVICES, sessionNumber: 106, kind: "template" }),
+);
+check(
+    "a caller that does not know the kind keeps the folder's word",
+    at("Dunk Tank (1.4.19)", STUDENT_SERVICES, 106).key === "106:committee:committee on student services:2019-01-04",
+    at("Dunk Tank (1.4.19)", STUDENT_SERVICES, 106),
+);
+check(
+    "transition notes from an executive meeting are still that meeting",
+    meetingFor({ title: "TRANSITION EXEC MEETING 05_05_17", folderPath: "Executive Board/Executive Board Meeting Minutes", sessionNumber: 105, kind: "transition" }).key ===
+    "105:executive:2017-05-05",
+    meetingFor({ title: "TRANSITION EXEC MEETING 05_05_17", folderPath: "Executive Board/Executive Board Meeting Minutes", sessionNumber: 105, kind: "transition" }),
+);
+// A real file: Civic Engagement's minutes, uploaded to the Judiciary's certiorari form.
+check(
+    "a form upload is not a meeting of the body whose folder holds it",
+    at("CE Meeting Minutes - 14 November 2024.pdf", "Judicial Branch/SGA Judicial Branch/Writ of Certiorari  (File responses)/Upload Any Relevant Documentation  (File responses)", 112).key === "",
+    at("CE Meeting Minutes - 14 November 2024.pdf", "Judicial Branch/SGA Judicial Branch/Writ of Certiorari  (File responses)/Upload Any Relevant Documentation  (File responses)", 112),
+);
+
 console.log("\nrunning logs");
 
 // Several committees type every meeting of the year into one file, which names

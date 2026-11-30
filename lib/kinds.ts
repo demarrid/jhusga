@@ -390,6 +390,11 @@ export function isCommitteeRecordsFolder(folderPath: string): boolean {
         .every((segment) => COMMITTEE_RECORD_FOLDER.test(segment));
 }
 
+/** A file under a committee's folder but outside its record folders: a member's own paperwork. */
+export function isCommitteeMemberFolder(folderPath: string): boolean {
+    return /(?:^|\/)(?:\d+_)?committees\//i.test(folderPath) && !isCommitteeRecordsFolder(folderPath);
+}
+
 /**
  * Whether this is a meeting record, including files the SGA never titled
  * "minutes" or "agenda" -- "Senate GBM #15", "Exec Minutes 4/1", a committee

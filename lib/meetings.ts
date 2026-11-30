@@ -21,7 +21,7 @@
  * around; a wrong pair asserts that a meeting decided something it did not.
  */
 
-import { isCommitteeRecordsFolder, isSecondaryKind } from "@/lib/kinds";
+import { isCommitteeMemberFolder, isCommitteeRecordsFolder, isSecondaryKind } from "@/lib/kinds";
 import { hasRecordedDiscussion } from "@/lib/meeting-evidence";
 import { expandCalendarYear } from "@/lib/calendar-year";
 
@@ -267,7 +267,8 @@ function bodyFor(title: string, folderPath: string): string | null {
 /**
  * Whether this is the agenda or the minutes.
  *
- * Recorded discussion wins over filing metadata. Otherwise the folder wins:
+ * Recorded discussion wins over filing metadata, where `meetingFor` lets it
+ * count (`speakerTurnsCount`). Otherwise the folder wins:
  * "MINUTES for Exec Meetings" holds documents titled
  * "Executive Meeting #10" that are minutes despite the title, and an agenda
  * titled "Senate GBM #13" says nothing about itself at all. Only when the
@@ -474,8 +475,9 @@ export type MeetingInput = {
     /** When Drive says the file was made; supplies the year of a "9/3" title. */
     driveCreatedTime?: Date | null;
     /**
-     * The document's kind, where the caller knows it. Only read to rule a
-     * secondary source out; see the guard in `meetingFor`.
+     * The document's kind, where the caller knows it. Read to rule a
+     * secondary source out, and to keep speaker turns in a report or slide
+     * deck from making it minutes; see `meetingFor`.
      */
     kind?: string;
     content?: string;
@@ -487,6 +489,54 @@ export type MeetingInput = {
  * Returns an empty key for anything that is not a numbered or dated meeting of
  * a recognisable body, which is most of the archive.
  */
+/** Kinds whose text can be a meeting's own record. */
+const MEETING_RECORD_KIND = /^(?:minutes\.|notes\.meeting$|unknown$)/;
+/** Kinds that may be a meeting's record when its folder or title says so: "TRANSITION EXEC MEETING 05_05_17". */
+const POSSIBLE_MEETING_KIND = /^(?:working\.document|transition)$/;
+
+/**
+ * Whether a document of this kind can be a meeting's agenda or minutes at all.
+ *
+ * Folders and titles say "Minutes" about whatever was filed there: "SGA
+ * Bylaws.pdf" in the Judicial Branch folder was named the Judiciary's minutes
+ * for the 112th session, a committee's interview guide and funding proposal
+ * its minutes for the day in their filenames. Where the classifier has
+ * already said what a file is, that settles it. A caller that does not know
+ * the kind is not second-guessed.
+ */
+function canBeMeetingRecord(kind: string | undefined): boolean {
+    return !kind || MEETING_RECORD_KIND.test(kind) || POSSIBLE_MEETING_KIND.test(kind);
+}
+
+/**
+ * Whether lines that read as people speaking can make a file minutes.
+ *
+ * Plenty of text reads as people talking: the OIE's annual report defines
+ * "Complainant:", "Respondent:", and "Case:" in a glossary, a wellness-week
+ * deck lists "Monday:" to "Friday:". So only in a meeting's own kind of
+ * record, never a working document or transition notes, which need their
+ * folder or title to say so. And never in a member's own folder under a
+ * committee, which the folder rule already refuses: "10/28 - WSE Town Hall"
+ * there is one senator's notes from a town hall, not a meeting of Academic
+ * Affairs.
+ */
+/**
+ * Where Google Forms files uploads: "Writ of Certiorari (File responses)". A
+ * petitioner's exhibits, not the records of the body whose folder holds them:
+ * "CE Meeting Minutes - 14 November 2024.pdf" uploaded to the Judiciary's
+ * certiorari form is Civic Engagement's minutes, not the Judiciary's.
+ */
+const FORM_UPLOADS = /\(file responses\)/i;
+
+/** The folder, unless it is a form's uploads, which says nothing about whose meeting a file records. */
+function meetingFolder(folderPath: string): string {
+    return FORM_UPLOADS.test(folderPath) ? "" : folderPath;
+}
+
+function speakerTurnsCount(input: MeetingInput): boolean {
+    return (!input.kind || MEETING_RECORD_KIND.test(input.kind)) && !isCommitteeMemberFolder(input.folderPath);
+}
+
 export function meetingFor(input: MeetingInput): Meeting {
     const title = input.title.trim();
 
@@ -497,15 +547,17 @@ export function meetingFor(input: MeetingInput): Meeting {
     // series and paired with the SGA's own agenda for it. The paper reported on
     // the meeting; it did not hold one.
     if (isSecondaryKind(input.kind)) return NO_MEETING;
+    if (!canBeMeetingRecord(input.kind)) return NO_MEETING;
 
     if (!title || NOT_A_MEETING.test(title)) return NO_MEETING;
     if (EXTERNAL_MEETING.test(title)) return NO_MEETING;
     if (input.sessionNumber === null) return NO_MEETING;
 
-    const role = roleFor(title, input.folderPath, input.content);
+    const folder = meetingFolder(input.folderPath);
+    const role = roleFor(title, folder, speakerTurnsCount(input) ? input.content : "");
     if (!role) return NO_MEETING;
 
-    const body = bodyFor(title, input.folderPath);
+    const body = bodyFor(title, folder);
     if (!body) return NO_MEETING;
 
     const ordinal =
@@ -627,20 +679,21 @@ export type MeetingLog = {
  * document, two headings, but not two meetings.
  */
 export function meetingLog(input: MeetingInput & { content: string }): MeetingLog | null {
-    if (isSecondaryKind(input.kind)) return null;
+    if (isSecondaryKind(input.kind) || !canBeMeetingRecord(input.kind)) return null;
     if (meetingFor(input).key) return null;
 
     const title = input.title.trim();
     if (!title || NOT_A_MEETING.test(title) || EXTERNAL_MEETING.test(title)) return null;
 
-    const body = bodyFor(title, input.folderPath);
+    const folder = meetingFolder(input.folderPath);
+    const body = bodyFor(title, folder);
     if (!body) return null;
 
     // A log's filename is silent about which half of a meeting it is, so where
     // neither it nor the folder says, the attendance the file itself keeps
     // does: nobody writes down who was absent from an agenda.
     const role =
-        roleFor(title, input.folderPath, input.content) ||
+        roleFor(title, folder, speakerTurnsCount(input) ? input.content : "") ||
         (RECORDS_ATTENDANCE.test(input.content) ? "minutes" : "");
     if (!role) return null;
 

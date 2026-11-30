@@ -6,6 +6,12 @@ export const DOCUMENT_CORRECTIONS: Record<string, { displayTitle: string; datedO
     "19lxWkAFpObhIoYjIShfBpqEkVZHIUA06": {
         displayTitle: "Exec Transition Training Module #1 — SGA Internals and History",
     },
+    // Its cover: "Office of Institutional Equity 2025 Annual Report". Saved as
+    // "2025-OIE-Annual-Report-11.05.2026.pdf" into a member's reference folder
+    // under Internal Affairs, it was titled that committee's minutes for 11/05/26.
+    "1bvY2_0kCfgTHDRYEiMWQnCBKfl74qnE8": {
+        displayTitle: "Office of Institutional Equity 2025 Annual Report",
+    },
     // Spring 2020 HSS folder, filename 2_14, and notes that still treat April
     // as upcoming. The meeting is with CHEW, so the committee folder must not
     // replace that name.
