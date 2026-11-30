@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import type { Prisma } from "@prisma/client";
 
 import { historyTopic, REVIEWED_FINDINGS, type HistoryTopicDefinition } from "@/config/history";
-import { HISTORY_DOCUMENT_DATES, reviewedFindingDate } from "@/config/history-dates";
+import { HISTORY_DOCUMENT_DATES } from "@/config/history-dates";
 import { generateJson, isAiQuotaExhausted } from "@/lib/ai";
 import { findQuote } from "@/lib/anchor";
 import { isBillVotingRecord, readBillVotingRecords, type BillVoteRecord } from "@/lib/bill-votes";
@@ -20,7 +20,9 @@ import {
     historyLabel,
     legislationOutcome,
     parseFindingItem,
+    recountedIn,
     resolveFindingDate,
+    reviewedDate,
     topicExcerpt,
     topicPatterns,
     type HistoryFindingItem,
@@ -555,7 +557,8 @@ You are given findings, each read from one document, with an id, a date, the doc
 
 Rules:
 - An event is one thing that happened: one piece of legislation from introduction to vote, one program, one statement, one presentation. Do not bundle unrelated things because they share a month.
-- Every finding belongs to exactly one event. Leave a finding out only if it is plainly off-topic.${topicRules(topic.mergeRules)}
+- Every finding belongs to exactly one event. Leave a finding out only if it is plainly off-topic.
+- A finding with "recountedIn" comes from a document written that much later, looking back -- a history, a training or retreat presentation, a report, an article recalling the past. Whenever other findings here record the same thing nearer the time, it joins their event, even though its date is coarser or a little off; it is never a second event for something already recorded. It makes an event of its own only when nothing else here records the same thing.${topicRules(topic.mergeRules)}
 - "title": under 12 words, sentence case, no final period, naming what happened. Never say whether legislation passed or failed; that is shown separately from the record.
 - "label": at most four words, for a crowded timeline: what kind of thing it was, in the SGA's own short names, e.g. "New SBP", "CSE constitution update", "Petition", "Survivor fund bill". The title's rules apply.
 - "content": one to three short, neutral sentences using only what the summaries say. End each sentence with markers like [1] or [1][2] giving the 1-based position of supporting findings in this event's "findings" list. Never state whether legislation passed or failed. ${topic.peopleRule ? `Who may be named, in titles and prose alike: ${topic.peopleRule}` : "Never name or identify a survivor, complainant, or accused person."}
@@ -571,18 +574,20 @@ Reply with a single JSON object and nothing else:
 
 function mergeUserPrompt(findings: PlacedFinding[]): string {
     return findings
-        .map((finding, index) =>
-            JSON.stringify({
+        .map((finding, index) => {
+            const recounted = recountedIn(finding.date, finding.document.datedAt);
+            return JSON.stringify({
                 id: `f${index + 1}`,
                 date: finding.date ? finding.date.toISOString().slice(0, 10) : null,
                 datePrecision: finding.precision,
+                ...(recounted ? { recountedIn: String(recounted) } : {}),
                 document: `${finding.document.displayTitle || finding.document.title} (${documentKindLabel(finding.document.kind)})`,
                 thread: finding.thread,
                 kind: finding.kind,
                 involvement: finding.involvement,
                 summary: finding.summary,
-            }),
-        )
+            });
+        })
         .join("\n");
 }
 
@@ -983,7 +988,10 @@ async function writeBatch(
 
         const span = eventSpan(event.findings);
         const dateNotes = [...new Set(event.findings.flatMap((finding) => {
-            const reviewedFinding = reviewedFindingDate(finding.document.id, finding.quote);
+            // A note explains a date only where it set the event's: a later
+            // summary's session says nothing about an event dated to the day.
+            if (finding.precision !== span.precision) return [];
+            const reviewedFinding = reviewedDate(finding.document, finding.quote);
             if (reviewedFinding) return [reviewedFinding.note];
             const reviewed = HISTORY_DOCUMENT_DATES[finding.document.id];
             return reviewed && !finding.statedDate && span.precision === "year" &&

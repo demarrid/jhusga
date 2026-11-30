@@ -46,6 +46,27 @@ on `merge-v2` in `batchHash`, not on the prompt text, so existing batches keep
 their empty labels until they re-merge. Changing that key to `merge-v3` re-merges
 every batch on the next run (merge calls only; extraction caches are reused).
 
+## Recounts of earlier events
+
+A finding with no stated date takes its document's date, and the merge only
+groups findings within one academic year. A later document that recounts an
+earlier event without dating it (a transition deck, retreat slides, a report or
+article looking back) therefore used to put a second copy of that event in its
+own year. Three things now prevent that:
+
+- A retrospective that lists events under session headings ("14/15",
+  "2014/2015 - ...") is listed in `HISTORY_HEADED_DOCUMENTS`
+  (`config/history-dates.ts`); each line is dated to the session it sits under.
+- A recount that states no date, or the wrong one, gets a reviewed date in
+  `HISTORY_FINDING_DATES`, corroborated by records made at the time.
+- The merge marks findings whose document is more than six months later than
+  their date (`recountedIn`) and folds them into the event recorded at the time.
+  This applies only to batches that re-merge; changing `merge-v2` re-merges all.
+
+A reviewed date's note is shown only on an event that date placed.
+`scripts/history-fold-recounts.ts` applied these fixes to the published
+sexual-violence timeline without a regeneration.
+
 ## Refreshes and recovery
 
 Rerun manually after an archive sync changes relevant documents, dates, kinds,

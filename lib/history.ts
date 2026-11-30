@@ -6,8 +6,15 @@ import {
     type HistoryTopicDefinition,
 } from "@/config/history";
 import { sessionStartDate } from "@/config/session";
-import { HISTORY_DOCUMENT_DATES, reviewedFindingDate } from "@/config/history-dates";
+import {
+    HISTORY_DOCUMENT_DATES,
+    HISTORY_HEADED_DOCUMENTS,
+    headingSessionNote,
+    reviewedFindingDate,
+    type ReviewedFindingDate,
+} from "@/config/history-dates";
 import { CONFIRMED_HISTORY_PASSAGE } from "@/config/passage-evidence";
+import { findQuote } from "@/lib/anchor";
 import { billVoteDecision, type BillVoteRecord } from "@/lib/bill-votes";
 import { ARCHIVE_DATE_PRECISION, formatDate, formatDateShort, formatMonthYear } from "@/lib/dates";
 import { splitIntoPassages } from "@/lib/passages";
@@ -207,7 +214,66 @@ export type DatableDocument = {
      * happened.
      */
     datedOnlyTo?: "session" | "month" | "year";
+    /** Its text, for a retrospective dated by its session headings (HISTORY_HEADED_DOCUMENTS). */
+    content?: string;
 };
+
+/** "14/15", "2014/2015", or a heading with its subject: "2014/2015 - Year of the Baltimore Uprising". */
+const SESSION_HEADING = /^((?:19|20)?\d{2})\s*\/\s*((?:19|20)?\d{2})(?:\s*[-–—:]\s*\S.*)?$/;
+/** An era ("2000s", "Late 2010s", "Until 2011"), a span of years ("2014-2017 - ..."), or a summary. */
+const ERA_LINE = /^(?:(?:early|mid|late|mid to late)\s+)?(?:19|20)\d0s\b|^until\b|^(?:19|20)\d{2}\s*[-–]\s*(?:19|20)\d{2}\b|^in sum\b/i;
+/** A divider in capitals: "HISTORY OF SGA INITIATIVES", "FUN STUFF for your own time". */
+const CAPS_DIVIDER = /^[A-Z][A-Z’'&.]*\s+[A-Z][A-Z’'&.]*(?:\s|$)/;
+
+function headingYear(value: string): number {
+    const year = Number(value);
+    return value.length === 4 ? year : year < 50 ? 2000 + year : 1900 + year;
+}
+
+/**
+ * The session a line of a retrospective sits under, as the year it opens:
+ * 2014 for a line under "14/15" or under "2014/2015 - Year of the Baltimore
+ * Uprising", and for that heading's own line. An era, a span of years, a
+ * summary, or a capitals divider ends a session's run, so a line after one
+ * sits under none. Null then, and when the quote is not in the document.
+ */
+export function headingSession(content: string, quote: string): number | null {
+    const anchor = findQuote(content, quote);
+    if (!anchor) return null;
+    const lineEnd = content.indexOf("\n", anchor.startOffset);
+    let session: number | null = null;
+    for (const raw of content.slice(0, lineEnd < 0 ? content.length : lineEnd).split("\n")) {
+        const line = raw.trim().replace(/^(?:#{1,6}\s+|[-*•]\s+)/, "").replace(/^\*\*|\*\*$/g, "").trim();
+        if (!line) continue;
+        const heading = SESSION_HEADING.exec(line);
+        if (heading) {
+            const start = headingYear(heading[1]!);
+            if ((start + 1) % 100 === headingYear(heading[2]!) % 100) {
+                session = start;
+                continue;
+            }
+        }
+        if (ERA_LINE.test(line) || CAPS_DIVIDER.test(line)) session = null;
+    }
+    return session;
+}
+
+/**
+ * A maintainer's date for a finding: one reviewed for its quote
+ * (HISTORY_FINDING_DATES), or, in a retrospective listed in
+ * HISTORY_HEADED_DOCUMENTS, the session of the heading the quote sits under.
+ */
+export function reviewedDate(
+    document: { id: string; content?: string },
+    quote: string,
+): Pick<ReviewedFindingDate, "date" | "precision" | "until" | "note"> | undefined {
+    const reviewed = reviewedFindingDate(document.id, quote);
+    if (reviewed) return reviewed;
+    const headed = HISTORY_HEADED_DOCUMENTS[document.id];
+    const year = headed && document.content ? headingSession(document.content, quote) : null;
+    if (!headed || year === null) return undefined;
+    return { date: `${year}-12-01T12:00:00.000Z`, precision: "session", note: headingSessionNote(year, headed.source) };
+}
 
 /**  closes a reviewed circa range ("c. 1925–1935"): the event spans it. */
 export type ResolvedDate = { date: Date | null; precision: HistoryDatePrecision; until?: Date | null };
@@ -240,7 +306,7 @@ const FUTURE_SLACK_MS = 366 * 24 * 60 * 60 * 1000;
  * which a copied template can put months out.
  */
 export function resolveFindingDate(statedDate: string | null, document: DatableDocument, quote = ""): ResolvedDate {
-    const reviewed = reviewedFindingDate(document.id, quote);
+    const reviewed = reviewedDate(document, quote);
     if (reviewed) {
         return {
             date: reviewed.date ? new Date(reviewed.date) : null,
@@ -354,6 +420,19 @@ function documentDate(document: DatableDocument): ResolvedDate {
 
 function utcNoon(year: number, month: number, day: number): Date {
     return new Date(Date.UTC(year, month - 1, day, 12));
+}
+
+/** A document dated this long after what it reports is recounting it, not recording it. */
+const RECOUNT_MS = 180 * 24 * 60 * 60 * 1000;
+
+/**
+ * The year of the later document a finding recounts an earlier event from --
+ * a history, a retreat deck, an article looking back -- or null for a record
+ * made at the time. The merge is told, so a recount joins the event recorded
+ * then rather than becoming a second one.
+ */
+export function recountedIn(date: Date | null, documentDate: Date | null): number | null {
+    return date && documentDate && documentDate.getTime() - date.getTime() > RECOUNT_MS ? documentDate.getUTCFullYear() : null;
 }
 
 /**

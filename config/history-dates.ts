@@ -10,31 +10,37 @@ export const HISTORY_DOCUMENT_DATES: Record<string, { year: number; note: string
 
 /** The SGA's 2019 transition-training deck recounts 2001-2019 under session
  * headings ("2011/2012", "14/15"); its June 2019 date belongs to none of them.
- * Earlier patterns win, so "end of What Do You Want Wednesdays" precedes the start.
+ * Every line is dated by the heading it sits under (HISTORY_HEADED_DOCUMENTS),
+ * so a topic that reads a line no one has reviewed yet -- "Rape at Pike" under
+ * "14/15" -- never lands in 2019-20. The impeachment and resignation lists,
+ * after the last heading, tag each name inline instead: "(16/17)".
  */
 const TRAINING_HISTORY = "ee61d497-da5d-46cb-b07f-3b78bdfd6c72";
-const TRAINING_HISTORY_SESSIONS: [RegExp, number][] = [
-    [/2001\/2002|Formally separates programming arms/i, 2001],
-    [/2003\/2004|Student Assembly and Executive Council/i, 2003],
-    [/Board of Elections replaced by CSE|Frequent stumbles by BoE/i, 2005],
-    [/2008\/2009|Birth of current senatorial system|name-change from Student Council/i, 2008],
-    [/turnout reaches over 2,000/i, 2011],
-    [/YouTube/i, 2012],
-    [/Start of monthly emails|end of What Do You Want Wednesdays/i, 2015],
-    [/What Do You Want Wednesdays/i, 2013],
-    [/lowest turnout on record|start of SGA social media feeds/i, 2014],
-    [/CLEAR Act|first SGA Presidential resignation|new attendance standards/i, 2015],
-    [/Civic Engagement Committee created|First SGA Treasurership resignation|Student Orgs reform|First Fall Forum/i, 2016],
-    [/new legislative record|Second Fall Forum|Junior Coffee Chats/i, 2017],
-    [/Junior Outreach Events|first SGA Presidential impeachment|Shared Governance Initiative/i, 2018],
-    // The impeachment and resignation lists tag each name inline: "(16/17)".
-    ...Array.from({ length: 20 }, (_, index): [RegExp, number] => {
-        const yy = (offset: number) => String((index + offset) % 100).padStart(2, "0");
-        return [new RegExp(`\\(${yy(0)}/${yy(1)}\\)`), 2000 + index];
-    }),
-];
+const TRAINING_HISTORY_SOURCE = "the SGA's 2019 transition-training history";
+const TRAINING_HISTORY_TAGS: [RegExp, number][] = Array.from({ length: 20 }, (_, index): [RegExp, number] => {
+    const yy = (offset: number) => String((index + offset) % 100).padStart(2, "0");
+    return [new RegExp(`\\(${yy(0)}/${yy(1)}\\)`), 2000 + index];
+});
 
-type ReviewedFindingDate = {
+/**
+ * Retrospectives that list what happened under session headings. A line in
+ * one is dated to the session of the heading it sits under
+ * (lib/history.ts headingSession), unless HISTORY_FINDING_DATES reviews it,
+ * and never by the document's own date. `source` names it in the date note.
+ */
+export const HISTORY_HEADED_DOCUMENTS: Record<string, { source: string }> = {
+    [TRAINING_HISTORY]: { source: TRAINING_HISTORY_SOURCE },
+};
+
+export function headingSessionNote(year: number, source: string): string {
+    return `Dated to the ${year}–${String(year + 1).slice(-2)} session, the heading this sits under in ${source}: ` +
+        "a later summary, not a record made at the time.";
+}
+
+/** The SGA's emergency community forum on sexual assault, which later documents recount. */
+const NOVEMBER_2014_FORUM = "[News-Letter, November 14, 2014](/documents/38566553-f303-40c8-a864-1a88b7767429?version=latest)";
+
+export type ReviewedFindingDate = {
     documentId: string;
     quotePattern: RegExp;
     /** null places the finding as undated, for a source too vague to date. */
@@ -70,14 +76,52 @@ export const HISTORY_FINDING_DATES: ReviewedFindingDate[] = [
             "([column](/documents/ec6da80b-ec3e-44d1-aaab-11ecf22a4922?version=latest)); by September 2009 the News-Letter " +
             "cites \"the SGA Web site\" ([article](/documents/4f1525ef-dfc7-4f96-a08e-1d49b8000068?version=latest)).",
     },
-    ...TRAINING_HISTORY_SESSIONS.map(([quotePattern, year]) => ({
+    ...TRAINING_HISTORY_TAGS.map(([quotePattern, year]) => ({
         documentId: TRAINING_HISTORY,
         quotePattern,
         date: `${year}-12-01T12:00:00.000Z`,
         precision: "session" as const,
-        note: `Dated to the ${year}–${String(year + 1).slice(-2)} session, the heading this sits under in the SGA's ` +
-            "2019 transition-training history: a later summary, not a record made at the time.",
+        note: `Dated to the ${year}–${String(year + 1).slice(-2)} session, as ${TRAINING_HISTORY_SOURCE} tags it: ` +
+            "a later summary, not a record made at the time.",
     })),
+    // Later documents recount the November 2014 forum without its date, or
+    // with the wrong year, and each became another forum on the timeline.
+    {
+        documentId: "c09931a7-2c34-42b4-be4b-6665fcd47e92",
+        quotePattern: /emergency forum was held to discuss an egregious sexual assault/i,
+        date: "2014-11-15T12:00:00.000Z",
+        precision: "month",
+        note: "Dated to November 2014. The 2016 report puts this forum in 2013, the year of the alleged assault; the SGA " +
+            `held its emergency community forum on sexual assault in November 2014 (${NOVEMBER_2014_FORUM}).`,
+    },
+    {
+        documentId: "2a340b1c-55e0-4484-8e87-b48031499000",
+        quotePattern: /student government hosted a forum on sexual assault/i,
+        date: "2014-11-15T12:00:00.000Z",
+        precision: "month",
+        note: "Dated to November 2014: the August 2015 article recounts the year before it, when the SGA held its " +
+            `community forum on sexual assault (${NOVEMBER_2014_FORUM}).`,
+    },
+    // The 2017 retreat deck, filed twice, recounts the SGA's response in late
+    // 2014 as an undated case study; one copy's lines all fell in 2017-18.
+    ...["84345692-c3d9-402d-90af-1f28680679eb", "a7bb382e-ee1f-4072-8da7-1b155e7f4915"].flatMap((documentId): ReviewedFindingDate[] => [
+        {
+            documentId,
+            quotePattern: /SGA holds an emergency forum/,
+            date: "2014-11-15T12:00:00.000Z",
+            precision: "month",
+            note: "Dated to November 2014: the 2017 retreat deck's sexual-assault case study recounts the SGA's emergency " +
+                `forum, held then (${NOVEMBER_2014_FORUM}).`,
+        },
+        {
+            documentId,
+            quotePattern: /joins the SVWG|promote the Provost’s It’s On Us survey|invoke the school to develop mandatory BIT training/,
+            date: "2014-12-01T12:00:00.000Z",
+            precision: "session",
+            note: "Dated to the 2014–15 session: the 2017 retreat deck's sexual-assault case study places this in the SGA's " +
+                "response in late 2014, a later summary rather than a record made at the time.",
+        },
+    ]),
     {
         documentId: "203da8e0-2ec3-443b-880c-fc9cbe26c220",
         quotePattern: /jumpstarted collaboration with CHEW|foundations for an anonymous blog|reached out to SARU|interactive resources flowchart/i,
@@ -108,6 +152,7 @@ export const HISTORY_FINDING_DATES: ReviewedFindingDate[] = [
     },
 ];
 
+/** A reviewed date for one quote. lib/history.ts reviewedDate adds the session headings of HISTORY_HEADED_DOCUMENTS. */
 export function reviewedFindingDate(documentId: string, quote: string) {
     return HISTORY_FINDING_DATES.find((entry) => entry.documentId === documentId && entry.quotePattern.test(quote));
 }

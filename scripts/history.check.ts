@@ -12,10 +12,12 @@ import {
     eventSummary,
     historyDateLabel,
     historyLabel,
+    headingSession,
     historySpanLabel,
     legislationOutcome,
     matchesTopic,
     parseFindingItem,
+    recountedIn,
     resolveFindingDate,
     topicExcerpt,
     topicPatterns,
@@ -254,6 +256,90 @@ assert.deepEqual(resolveFindingDate(null, {
 assert.deepEqual(resolveFindingDate("1990-02-01", {
     id: "2c260844-f5e7-4de2-b8fe-505abdd9c23b", datedAt: null, driveCreatedTime: null, sessionNumber: null,
 }), { date: noon("1990-02-01"), precision: "day" }, "a stated event date takes precedence over the report's contextual estimate");
+// A retrospective lists what happened under session headings; its own date
+// belongs to none of them. Shaped like the SGA's 2019 transition-training deck.
+const retrospective = [
+    "SGA’S INSTITUTIONAL HISTORY",
+    "2014/2015 - Year of the Baltimore Uprising",
+    "Controversial Exec election, lowest turnout on record (~400)",
+    "Late 2010s",
+    "Line under an era alone",
+    "Title IX Policy",
+    "14/15",
+    "Rape at Pike",
+    "SGA Community Forum: https://example.org/forum",
+    "15/16",
+    "Sexual Assault Forum (Spring 2016)",
+    "11/13",
+    "Not a session: the years do not follow",
+    "18/19",
+    "Title IX Resolution",
+    "Athletics and School Spirit",
+    "2000s",
+    "Lighting of the Quad",
+    "12/13 - Got Daily Grind to open a cafe in Brody",
+    "2014-2017 - Notable collaboration with Dining",
+    "18/19",
+    "Impeachments and Resignations",
+    "Executive Secretary Andy Kim (16/17) - attendance violations; failed trial",
+    "FUN STUFF for your own time",
+    "Campaign Videos",
+].join("\n\n");
+assert.equal(headingSession(retrospective, "SGA Community Forum: https://example.org/forum"), 2014, "a line takes the session it sits under");
+assert.equal(headingSession(retrospective, "Sexual Assault Forum (Spring 2016)"), 2015);
+assert.equal(headingSession(retrospective, "2014/2015 - Year of the Baltimore Uprising"), 2014, "a heading is in its own session");
+assert.equal(headingSession(retrospective, "lowest turnout on record (~400)"), 2014, "a quote from the middle of a line");
+assert.equal(headingSession(retrospective, "Got Daily Grind to open a cafe in Brody"), 2012, "a heading carrying its subject");
+assert.equal(headingSession(retrospective, "Line under an era alone"), null, "an era ends the session above it");
+assert.equal(headingSession(retrospective, "Lighting of the Quad"), null);
+assert.equal(headingSession(retrospective, "Notable collaboration with Dining"), null, "a span of years is not a session");
+assert.equal(headingSession(retrospective, "Not a session: the years do not follow"), 2015, "11/13 is no heading");
+assert.equal(headingSession(retrospective, "Campaign Videos"), null, "a capitals divider ends the session above it");
+assert.equal(headingSession(retrospective, "not in the document"), null);
+
+// The 2019 training deck (config/history-dates.ts) is dated by its headings.
+const trainingDeck = {
+    id: "ee61d497-da5d-46cb-b07f-3b78bdfd6c72",
+    datedAt: noon("2019-06-01"),
+    driveCreatedTime: null,
+    sessionNumber: 107,
+    datedOnlyTo: "session" as const,
+    content: retrospective,
+};
+const session = (year: number) => ({ date: noon(`${year}-12-01`), precision: "session", until: null });
+assert.deepEqual(
+    resolveFindingDate(null, trainingDeck, "SGA Community Forum: https://example.org/forum"),
+    session(2014),
+    "an undated line of a retrospective is never placed at the retrospective's own date",
+);
+assert.deepEqual(
+    resolveFindingDate("2016", trainingDeck, "Sexual Assault Forum (Spring 2016)"),
+    session(2015),
+    "Spring 2016 is the 2015–16 session the heading names, not July 2016",
+);
+assert.deepEqual(resolveFindingDate(null, trainingDeck, "Title IX Resolution"), session(2018));
+assert.deepEqual(
+    resolveFindingDate(null, trainingDeck, "Executive Secretary Andy Kim (16/17) - attendance violations; failed trial"),
+    session(2016),
+    "an inline session tag outranks the heading above the list",
+);
+assert.deepEqual(
+    resolveFindingDate(null, { ...trainingDeck, content: undefined }, "Title IX Resolution"),
+    { date: noon("2019-12-01"), precision: "session" },
+    "without its text the deck has only its own date",
+);
+assert.deepEqual(
+    resolveFindingDate(null, { ...trainingDeck, id: "history-check-unlisted" }, "Title IX Resolution"),
+    { date: noon("2019-12-01"), precision: "session" },
+    "only listed retrospectives are dated by their headings",
+);
+
+assert.equal(recountedIn(noon("2014-12-01"), noon("2019-06-01")), 2019, "a 2019 deck recounts 2014");
+assert.equal(recountedIn(noon("2014-11-15"), noon("2015-08-14")), 2015, "an article looking back on last year");
+assert.equal(recountedIn(noon("2014-11-12"), noon("2014-11-20")), null, "a report the week after is a record made at the time");
+assert.equal(recountedIn(noon("2019-04-01"), noon("2019-03-12")), null, "minutes announcing what comes next");
+assert.equal(recountedIn(null, noon("2019-03-12")), null);
+
 assert.equal(academicYearLabel("2018-2019"), "2018–19");
 assert.equal(academicYearLabel("undated"), "Undated");
 
