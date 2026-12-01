@@ -64,6 +64,13 @@ const readingRuns = [caps("Presented for "), caps("First Reading"), caps(" this 
 const styles = textStyleRanges(reading, readingRuns);
 assert.deepEqual(shown(reading, styles.superscript), ["st"], "only the raised letters are superscript");
 assert.equal(styles.smallCaps.length, 1, "the small caps around them stay one range");
+// A footnote marker is raised whole: the brackets too, markdown escapes and all.
+const footnoted = "the federally recognized state sexual assault coalition of Maryland.\\[1\\]\n\n2) MCASA";
+const footnoteStyles = textStyleRanges(footnoted, [plain("the federally recognized state sexual assault coalition of Maryland."),
+    { text: "[1]", smallCaps: false, verticalAlign: "superscript" as const }, plain("MCASA")]);
+assert.deepEqual(shown(footnoted, footnoteStyles.superscript), ["\\[1\\]"]);
+const footnoteRuns = (renderDocument(footnoted, [], { superscript: footnoteStyles.superscript })[0] as { runs: InlineRun[] }).runs;
+assert.deepEqual(footnoteRuns.filter(run => run.superscript).map(run => run.text), ["[1]"], "drawn as [1], raised");
 const readingBlocks = renderDocument(reading, [], { superscript: styles.superscript });
 assert.deepEqual((readingBlocks[0] as { runs: InlineRun[] }).runs.filter(run => run.superscript).map(run => run.text), ["st"]);
 

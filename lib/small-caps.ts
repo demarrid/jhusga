@@ -112,18 +112,45 @@ export function textStyleRanges(content: string, runs: readonly DocxRun[]): Text
 function rangesOf(content: string, runs: readonly DocxRun[], placed: [number, number[]][]): SmallCapsRange[] {
     const ranges: SmallCapsRange[] = [];
     for (const [run, offsets] of placed.sort((a, b) => a[0] - b[0])) {
-        const start = offsets[0]!;
-        const end = offsets.at(-1)! + 1;
+        let start = offsets[0]!;
+        let end = offsets.at(-1)! + 1;
         // A run that only lined up by skipping far across the text is not
         // trusted with everything in between.
-        const letters = [...runs[run]!.text].filter(character => WORD_CHARACTER.test(character)).length;
+        const text = runs[run]!.text;
+        const letters = [...text].filter(character => WORD_CHARACTER.test(character)).length;
         if (offsets.length < letters || end - start > letters * 3 + 40) continue;
+        // Only letters and digits are matched, so the run's own punctuation at
+        // either end -- the brackets of a "[1]" footnote marker -- is taken in
+        // here where the text has it, markdown's escaping backslashes included.
+        start -= punctuationBefore(content, start, /^[^\p{L}\p{N}\s]*/u.exec(text)![0]);
+        end += punctuationAfter(content, end, /[^\p{L}\p{N}\s]*$/u.exec(text)![0]);
         const previous = ranges.at(-1);
         // Neighbouring runs separated only by spacing or markup are one range.
         if (previous && previous.end <= start && /^[\s*~\\_.,:;'’"“”()-]*$/.test(content.slice(previous.end, start))) previous.end = end;
         else if (!previous || previous.end <= start) ranges.push({ start, end });
     }
     return ranges;
+}
+
+/** How many characters before `at` spell `punctuation`, with a backslash allowed before each. */
+function punctuationBefore(content: string, at: number, punctuation: string): number {
+    let position = at;
+    for (const character of [...punctuation].reverse()) {
+        if (content[position - 1] !== character) return 0;
+        position -= content[position - 2] === "\\" ? 2 : 1;
+    }
+    return at - position;
+}
+
+/** How many characters from `at` spell `punctuation`, with a backslash allowed before each. */
+function punctuationAfter(content: string, at: number, punctuation: string): number {
+    let position = at;
+    for (const character of punctuation) {
+        if (content[position] === "\\" && content[position + 1] === character) position += 2;
+        else if (content[position] === character) position += 1;
+        else return 0;
+    }
+    return position - at;
 }
 
 /** More edits than this and the Word export is not the stored text. */
