@@ -35,6 +35,21 @@ export const CONFIRMED_RESOLUTION_PASSAGE = [{
 export const CONFIRMED_BILL_PASSAGE = [{
     legislationFileId: "1sK0Q2N8sjJ-WJNFAgwaZHAtxAPUzyB2x5b36m3XP7qM",
     passedOn: "2026-10-20",
+}, {
+    // User-confirmed on 2026-12-01. S.B.114.11.17.26-1, the Constituency Cafe
+    // Funding Bill, passed 2026-11-17. The 11/17 minutes record it discharged
+    // to second reading and a failed amendment, but no final vote; the voting
+    // register has no row for it.
+    legislationFileId: "1-xf2T5Cs-D27QDaRFIiVE__CBv5fn6jqZLC4Npm2tI8",
+    passedOn: "2026-11-17",
+}, {
+    // User-confirmed on 2026-12-01. SGA-B-2021.08, the Lottery for Diverse
+    // Perspectives Bill. Its enactment line reads "The Bill hereby PASSES by
+    // a vote of 25 to 0 with 0 abstentions"; no voting register or minutes
+    // in the archive record the vote. Dated by the day the bill says it was
+    // considered, the 1st of December 2020.
+    legislationFileId: "1w0o9QrY_JvjEKB_baT0DHz84srUiVEWg",
+    passedOn: "2020-12-01",
 }] as const;
 
 /** User-confirmed on 2026-11-21. S-B.114.09.01.26-4, the Clarifying
