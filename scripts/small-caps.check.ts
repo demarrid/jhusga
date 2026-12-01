@@ -3,7 +3,7 @@
  * the stored markdown, and that the renderer marks exactly those words.
  */
 import assert from "node:assert/strict";
-import { smallCapsRanges, storedSmallCaps } from "../lib/small-caps";
+import { smallCapsRanges, storedSmallCaps, textStyleRanges } from "../lib/small-caps";
 import { renderDocument, type InlineRun } from "../lib/render";
 
 const caps = (text: string) => ({ text, smallCaps: true });
@@ -55,5 +55,16 @@ assert.deepEqual(runs.map(run => [run.text, !!run.smallCaps, run.bold]), [
 ]);
 assert.ok(renderDocument(content, []).every(block => !JSON.stringify(block).includes("smallCaps")),
     "no ranges, no flag");
+
+// Superscripts: the "st" of "1st day", which the markdown writes as a plain "1st",
+// inside a small-caps reading line.
+const reading = "Presented for **First Reading** this **1st** day of **December** in the year **2026**";
+const readingRuns = [caps("Presented for "), caps("First Reading"), caps(" this "), caps("1"),
+    { text: "st", smallCaps: true, verticalAlign: "superscript" as const }, caps(" day of December in the year 2026")];
+const styles = textStyleRanges(reading, readingRuns);
+assert.deepEqual(shown(reading, styles.superscript), ["st"], "only the raised letters are superscript");
+assert.equal(styles.smallCaps.length, 1, "the small caps around them stay one range");
+const readingBlocks = renderDocument(reading, [], { superscript: styles.superscript });
+assert.deepEqual((readingBlocks[0] as { runs: InlineRun[] }).runs.filter(run => run.superscript).map(run => run.text), ["st"]);
 
 console.log("small-caps checks passed");

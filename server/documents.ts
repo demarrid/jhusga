@@ -1063,6 +1063,7 @@ export async function loadDocument(
         blocks: protectSourceLinks(renderDocument(document.content, document.documentAnnotations, {
             images: await markSiteSeals(media.images),
             smallCaps: media.smallCaps,
+            superscript: media.superscript,
             navigationTargets: agendaMatches.map(match => ({ id: `minutes-${match.startOffset}`, offset: match.startOffset })),
             sheetDelimiter: sheetDelimiter(document.mimeType),
         }), access),

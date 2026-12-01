@@ -158,8 +158,8 @@ export function docxToText(buffer: Buffer): string | null {
 }
 
 
-/** One run of a .docx body: its text, and whether it is set in small capitals. */
-export type DocxRun = { text: string; smallCaps: boolean };
+/** One run of a .docx body: its text, whether it is set in small capitals, and whether it is raised or lowered. */
+export type DocxRun = { text: string; smallCaps: boolean; verticalAlign?: "superscript" | "subscript" };
 
 /**
  * Every text run of a .docx body, in reading order.
@@ -180,7 +180,9 @@ export function docxRuns(buffer: Buffer): DocxRun[] | null {
         if (!text) continue;
         const style = /<w:rPr\b[^>]*>([\s\S]*?)<\/w:rPr>/.exec(run)?.[1] ?? "";
         const smallCaps = /<w:smallCaps\b(?![^>]*w:val="(?:0|false|off)")[^>]*\/?>/.test(style);
-        runs.push({ text, smallCaps });
+        // `<w:vertAlign w:val="superscript"/>`: the "st" of a bill's "1st day".
+        const verticalAlign = /<w:vertAlign\b[^>]*w:val="(superscript|subscript)"/.exec(style)?.[1] as DocxRun["verticalAlign"];
+        runs.push({ text, smallCaps, ...(verticalAlign ? { verticalAlign } : {}) });
     }
     return runs;
 }

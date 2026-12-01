@@ -11,7 +11,7 @@ import { restoreCellBreaks } from "@/lib/cells";
 import { appendWorkbookSheets, formatDelimited } from "@/lib/csv";
 import { sanitizeExport } from "@/lib/markdown";
 import { docxRuns, docxToText, docxToMarkdown, xlsxSheets } from "@/lib/office";
-import { smallCapsRanges, type SmallCapsRange } from "@/lib/small-caps";
+import { textStyleRanges, type TextStyleRanges } from "@/lib/small-caps";
 
 /**
  * Read-only Google Drive access.
@@ -569,24 +569,24 @@ export async function exportDocumentWithMedia(fileId: string): Promise<CapturedD
         catch { /* The markdown remains readable if the HTML export is unavailable. */ }
     }
     const capture = await captureDocumentMedia(markdown);
-    return { ...capture, smallCaps: await exportSmallCaps(fileId, capture.content) };
+    return { ...capture, ...await exportTextStyles(fileId, capture.content) };
 }
 
 /**
- * Where the Doc is set in small caps, as ranges of `content`.
+ * Where the Doc is set in small caps or superscript, as ranges of `content`.
  *
  * Neither the markdown nor the HTML export says; the Word export does. Like
  * the HTML export for tables it is a repair, not a requirement: if Drive
  * will not produce it, the document is stored plain.
  */
-export async function exportSmallCaps(fileId: string, content: string): Promise<SmallCapsRange[]> {
+export async function exportTextStyles(fileId: string, content: string): Promise<TextStyleRanges> {
     try {
         const docx = await exportBinary(fileId, DOCX_EXPORT_MIME);
         const runs = docx && docxRuns(docx);
-        return runs ? smallCapsRanges(content, runs) : [];
+        return runs ? textStyleRanges(content, runs) : { smallCaps: [], superscript: [] };
     } catch (cause) {
         if (cause instanceof DriveKeyError) throw cause;
-        return [];
+        return { smallCaps: [], superscript: [] };
     }
 }
 

@@ -1259,6 +1259,15 @@
     letter-spacing: 0.02em;
 }
 
+/* Text the author raised, like the "st" of a bill's "1st day". Lowercase even
+   in a small-caps line, as in the Doc; no taller line for it. */
+.superscript {
+    font-size: 0.68em;
+    font-variant-caps: normal;
+    line-height: 0;
+    vertical-align: super;
+}
+
 .historyButton {
   display: inline-flex;
   width: 1em;

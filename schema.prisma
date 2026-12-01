@@ -333,6 +333,8 @@ model DocumentMedia {
     // export drops. [{ start, end }] into the text `contentHash` is of; see
     // lib/small-caps.ts.
     smallCaps Json @default("[]")
+    // The same for superscript text, such as the "st" of "1st day".
+    superscript Json @default("[]")
 }
 
 model DocumentImage {

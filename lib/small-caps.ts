@@ -38,12 +38,31 @@ const NOT_TEXT = [
 ];
 
 /**
- * Small caps from `runs` as ranges of `content`, or none when the two cannot
- * be lined up with confidence. A wrong range would set the wrong words in
- * small caps, so a document that does not match is left plain.
+ * The run styles the markdown export drops and the Word export keeps, each as
+ * ranges of the stored text. Superscripts are the ordinals of a bill's
+ * "Presented for First Reading this 1st day", which the markdown writes as a
+ * plain "1st".
  */
+export type TextStyleRanges = { smallCaps: SmallCapsRange[]; superscript: SmallCapsRange[] };
+
+const STYLES: { key: keyof TextStyleRanges; styled: (run: DocxRun) => boolean }[] = [
+    { key: "smallCaps", styled: run => run.smallCaps },
+    { key: "superscript", styled: run => run.verticalAlign === "superscript" },
+];
+
+/** Small caps from `runs` as ranges of `content`; see `textStyleRanges`. */
 export function smallCapsRanges(content: string, runs: readonly DocxRun[]): SmallCapsRange[] {
-    if (!runs.some(run => run.smallCaps && WORD_CHARACTER.test(run.text))) return [];
+    return textStyleRanges(content, runs).smallCaps;
+}
+
+/**
+ * Each style of `runs` as ranges of `content`, or none when the two cannot be
+ * lined up with confidence. A wrong range would set the wrong words in small
+ * caps or raise them, so a document that does not match is left plain.
+ */
+export function textStyleRanges(content: string, runs: readonly DocxRun[]): TextStyleRanges {
+    const none: TextStyleRanges = { smallCaps: [], superscript: [] };
+    if (!runs.some(run => STYLES.some(style => style.styled(run)) && WORD_CHARACTER.test(run.text))) return none;
 
     const masked = new Uint8Array(content.length);
     for (const pattern of NOT_TEXT) {
@@ -71,19 +90,28 @@ export function smallCapsRanges(content: string, runs: readonly DocxRun[]): Smal
     // them up exactly. Many more edits than that means a different text, not a
     // differently formatted one.
     const pairs = matchingCharacters(source.map(entry => entry.character), page.map(entry => entry.character), MAX_EDITS);
-    if (!pairs) return [];
+    if (!pairs) return none;
     const placed = new Map<number, number[]>();
     let matched = 0;
     pairs.forEach((at, index) => {
         if (at < 0) return;
         matched += 1;
         const { run } = source[index]!;
-        if (runs[run]!.smallCaps) placed.set(run, [...placed.get(run) ?? [], page[at]!.offset]);
+        placed.set(run, [...placed.get(run) ?? [], page[at]!.offset]);
     });
-    if (matched < source.length * 0.95) return [];
+    if (matched < source.length * 0.95) return none;
 
+    const result: TextStyleRanges = { smallCaps: [], superscript: [] };
+    for (const style of STYLES) {
+        result[style.key] = rangesOf(content, runs, [...placed].filter(([run]) => style.styled(runs[run]!)));
+    }
+    return result;
+}
+
+/** The ranges `placed` runs cover, joined where only spacing or markup is between. */
+function rangesOf(content: string, runs: readonly DocxRun[], placed: [number, number[]][]): SmallCapsRange[] {
     const ranges: SmallCapsRange[] = [];
-    for (const [run, offsets] of [...placed].sort((a, b) => a[0] - b[0])) {
+    for (const [run, offsets] of placed.sort((a, b) => a[0] - b[0])) {
         const start = offsets[0]!;
         const end = offsets.at(-1)! + 1;
         // A run that only lined up by skipping far across the text is not

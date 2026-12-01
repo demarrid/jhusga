@@ -1,11 +1,11 @@
 /**
- * Record where existing Google Docs are set in small caps, without touching
- * their text.
+ * Record where existing Google Docs are set in small caps or superscript,
+ * without touching their text.
  *
- *   node --env-file=.env --import tsx scripts/backfill-small-caps.ts [DOCUMENT_ID...] [--limit N] [--apply]
+ *   node --env-file=.env --import tsx scripts/backfill-text-styles.ts [DOCUMENT_ID...] [--limit N] [--apply]
  *
- * With no IDs, every published Google Doc. Sync records small caps for a Doc
- * from the next time it changes (lib/drive.ts, `exportSmallCaps`); this is
+ * With no IDs, every published Google Doc. Sync records these styles for a Doc
+ * from the next time it changes (lib/drive.ts, `exportTextStyles`); this is
  * for the ones that have not changed since. The Word export is lined up
  * against the stored text itself (lib/small-caps.ts), so a Doc stored by an
  * older converter is placed on the text the site actually shows. A Doc edited
@@ -17,7 +17,7 @@
  * none. Without `--apply` nothing is written.
  */
 import { prisma } from "../lib/prisma";
-import { exportSmallCaps, getFile, GOOGLE_DOC_MIME } from "../lib/drive";
+import { exportTextStyles, getFile, GOOGLE_DOC_MIME } from "../lib/drive";
 import { mediaTextHash } from "../lib/document-media";
 import { sanitizeExport } from "../lib/markdown";
 
@@ -33,8 +33,9 @@ async function backfill(id: string, apply: boolean): Promise<{ outcome: Outcome;
 
     const before = await getFile(document.driveFileId);
     if (before?.modifiedTime !== document.driveModifiedTime.toISOString()) return result("changed");
-    const ranges = await exportSmallCaps(document.driveFileId, document.content);
-    if (!ranges.length) return result("none");
+    const styles = await exportTextStyles(document.driveFileId, document.content);
+    const ranges = styles.smallCaps.length + styles.superscript.length;
+    if (!ranges) return result("none");
     const after = await getFile(document.driveFileId);
     if (after?.modifiedTime !== before.modifiedTime) return result("changed");
 
@@ -48,18 +49,18 @@ async function backfill(id: string, apply: boolean): Promise<{ outcome: Outcome;
     const matching = versions.filter(version =>
         (version.revision.content === document.content || sanitizeExport(version.revision.content) === document.content)
         && (!version.media || version.media.contentHash === hash));
-    if (!matching.length) return result("no version", ranges.length);
+    if (!matching.length) return result("no version", ranges);
 
     if (apply) {
         for (const version of matching) {
             await prisma.documentMedia.upsert({
                 where: { versionId: version.id },
-                create: { versionId: version.id, contentHash: hash, smallCaps: ranges },
-                update: { smallCaps: ranges },
+                create: { versionId: version.id, contentHash: hash, ...styles },
+                update: styles,
             });
         }
     }
-    return result("recorded", ranges.length);
+    return result("recorded", ranges);
 }
 
 async function main() {

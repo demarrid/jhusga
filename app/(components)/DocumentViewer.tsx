@@ -499,6 +499,7 @@ function Run({ run, gaps }: { run: InlineRun; gaps: boolean }) {
     let node: ReactNode = gaps ? withLineGaps(run.text) : run.text;
 
     if (run.smallCaps) node = <span className={styles.smallCaps}>{node}</span>;
+    if (run.superscript) node = <sup className={styles.superscript}>{node}</sup>;
     if (run.strike) node = <s>{node}</s>;
     if (run.italic) node = <em>{node}</em>;
     if (run.bold) node = <strong>{node}</strong>;

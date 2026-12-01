@@ -38,6 +38,8 @@ export type InlineRun = {
     strike: boolean;
     /** Set in small caps in the Doc. Absent rather than false, like `image`. */
     smallCaps?: true;
+    /** Set in superscript in the Doc, like the "st" of "1st". Absent rather than false. */
+    superscript?: true;
     /** An http(s) or mailto target, or null for ordinary text. */
     href: string | null;
     /** The citation highlighted here, or null between citations. */
@@ -179,6 +181,7 @@ export function renderDocument(
     content = maskImagePayloads(content);
     const resolved = resolveSpans(content, spans);
     const smallCaps = [...options.smallCaps ?? []].sort((a, b) => a.start - b.start);
+    const superscript = [...options.superscript ?? []].sort((a, b) => a.start - b.start);
     const anchored = new Set<string>();
     const slides = presentationSections(content);
     const pdfBylaws = /^BYLAWS OF THE SENATE$/m.test(content) && /^ARTICLE \d+, SECTION \d+\./m.test(content) && /^1\n/.test(content);
@@ -187,7 +190,7 @@ export function renderDocument(
     const report = /^TEN FOR ON E\s*:/m.test(content) && /^Introduction \| 0[12]$/m.test(content);
     const oieReport = /^Office of Institutional Equity \| \d{4} Annual Report$/m.test(content);
     const inline: Inline = (ranges, mode) => {
-        const runs = inlineRuns(content, ranges, resolved, anchored, mode, options.navigationTargets, options.images?.filter(image => image.inline), smallCaps);
+        const runs = inlineRuns(content, ranges, resolved, anchored, mode, options.navigationTargets, options.images?.filter(image => image.inline), smallCaps, superscript);
         return slides.length || report || pdfBylaws ? runs.map(run => ({ ...run, text: run.text.replace(/\n/g, " ") })) : runs;
     };
 
@@ -358,6 +361,8 @@ export type RenderOptions = {
     images?: DocumentImage[];
     /** Ranges of `content` the author set in small caps; see lib/small-caps.ts. */
     smallCaps?: SmallCapsRange[];
+    /** Ranges of `content` the author set in superscript, kept the same way. */
+    superscript?: SmallCapsRange[];
     navigationTargets?: { id: string; offset: number }[];
     /**
      * Set for a spreadsheet, to the delimiter its rows use. See
@@ -1385,6 +1390,16 @@ function suggestCellBreaks(input: {
  * asterisks. A highlight covering the whole phrase therefore covers the run,
  * and a highlight covering half of it splits the run in the right place.
  */
+/** Whether an offset is inside one of `ranges` (sorted), for offsets read in increasing order. */
+function rangeCursor(ranges: SmallCapsRange[]): (offset: number) => boolean {
+    let index = 0;
+    return offset => {
+        while (index < ranges.length && ranges[index]!.end <= offset) index += 1;
+        const range = ranges[index];
+        return !!range && range.start <= offset;
+    };
+}
+
 function inlineRuns(
     content: string,
     ranges: Range[],
@@ -1394,6 +1409,7 @@ function inlineRuns(
     navigationTargets: { id: string; offset: number }[] = [],
     images: DocumentImage[] = [],
     smallCaps: SmallCapsRange[] = [],
+    superscript: SmallCapsRange[] = [],
 ): InlineRun[] {
     let flattened = flatten(content, ranges);
     // Layout cells keep an hour of notes. HTML may have restored some
@@ -1414,9 +1430,11 @@ function inlineRuns(
     let bufferId: string | null = null;
     let bufferAnchor = false;
     let bufferSmallCaps = false;
+    let bufferSuperscript = false;
     // Offsets only ever increase, so one forward cursor covers the block.
     let spanIndex = 0;
-    let smallCapsIndex = 0;
+    const smallCapsAt = rangeCursor(smallCaps);
+    const superscriptAt = rangeCursor(superscript);
 
     function flush() {
         if (!buffer) return;
@@ -1426,18 +1444,13 @@ function inlineRuns(
             italic,
             strike,
             ...(bufferSmallCaps ? { smallCaps: true as const } : {}),
+            ...(bufferSuperscript ? { superscript: true as const } : {}),
             href,
             annotationId: bufferId,
             anchor: bufferAnchor,
         });
         buffer = "";
         bufferAnchor = false;
-    }
-
-    function smallCapsAt(offset: number): boolean {
-        while (smallCapsIndex < smallCaps.length && smallCaps[smallCapsIndex]!.end <= offset) smallCapsIndex += 1;
-        const range = smallCaps[smallCapsIndex];
-        return !!range && range.start <= offset;
     }
 
     function annotationAt(offset: number): string | null {
@@ -1458,9 +1471,11 @@ function inlineRuns(
             }
         }
         const caps = smallCapsAt(offsets[index]);
-        if (caps !== bufferSmallCaps) {
+        const raised = superscriptAt(offsets[index]);
+        if (caps !== bufferSmallCaps || raised !== bufferSuperscript) {
             flush();
             bufferSmallCaps = caps;
+            bufferSuperscript = raised;
         }
         const id = annotationAt(offsets[index]);
         if (id !== bufferId) {
