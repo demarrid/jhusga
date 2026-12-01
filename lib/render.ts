@@ -1,6 +1,7 @@
 import { presentationSections } from "@/lib/presentation-sections";
 import type { DocumentImage } from "@/lib/document-images";
 import type { AnnotationSpan } from "@/lib/anchor";
+import type { SmallCapsRange } from "@/lib/small-caps";
 import { csvCellRanges, SHEET_BREAK } from "@/lib/csv";
 import { cellBreakAt, maskImagePayloads } from "@/lib/markdown";
 import { indexSections } from "@/lib/outline";
@@ -35,6 +36,8 @@ export type InlineRun = {
     bold: boolean;
     italic: boolean;
     strike: boolean;
+    /** Set in small caps in the Doc. Absent rather than false, like `image`. */
+    smallCaps?: true;
     /** An http(s) or mailto target, or null for ordinary text. */
     href: string | null;
     /** The citation highlighted here, or null between citations. */
@@ -175,6 +178,7 @@ export function renderDocument(
 ): Block[] {
     content = maskImagePayloads(content);
     const resolved = resolveSpans(content, spans);
+    const smallCaps = [...options.smallCaps ?? []].sort((a, b) => a.start - b.start);
     const anchored = new Set<string>();
     const slides = presentationSections(content);
     const pdfBylaws = /^BYLAWS OF THE SENATE$/m.test(content) && /^ARTICLE \d+, SECTION \d+\./m.test(content) && /^1\n/.test(content);
@@ -183,7 +187,7 @@ export function renderDocument(
     const report = /^TEN FOR ON E\s*:/m.test(content) && /^Introduction \| 0[12]$/m.test(content);
     const oieReport = /^Office of Institutional Equity \| \d{4} Annual Report$/m.test(content);
     const inline: Inline = (ranges, mode) => {
-        const runs = inlineRuns(content, ranges, resolved, anchored, mode, options.navigationTargets, options.images?.filter(image => image.inline));
+        const runs = inlineRuns(content, ranges, resolved, anchored, mode, options.navigationTargets, options.images?.filter(image => image.inline), smallCaps);
         return slides.length || report || pdfBylaws ? runs.map(run => ({ ...run, text: run.text.replace(/\n/g, " ") })) : runs;
     };
 
@@ -352,6 +356,8 @@ export function blockSectionIds(blocks: Block[]): Set<string> {
 
 export type RenderOptions = {
     images?: DocumentImage[];
+    /** Ranges of `content` the author set in small caps; see lib/small-caps.ts. */
+    smallCaps?: SmallCapsRange[];
     navigationTargets?: { id: string; offset: number }[];
     /**
      * Set for a spreadsheet, to the delimiter its rows use. See
@@ -1387,6 +1393,7 @@ function inlineRuns(
     mode?: "cell",
     navigationTargets: { id: string; offset: number }[] = [],
     images: DocumentImage[] = [],
+    smallCaps: SmallCapsRange[] = [],
 ): InlineRun[] {
     let flattened = flatten(content, ranges);
     // Layout cells keep an hour of notes. HTML may have restored some
@@ -1406,8 +1413,10 @@ function inlineRuns(
     let buffer = "";
     let bufferId: string | null = null;
     let bufferAnchor = false;
+    let bufferSmallCaps = false;
     // Offsets only ever increase, so one forward cursor covers the block.
     let spanIndex = 0;
+    let smallCapsIndex = 0;
 
     function flush() {
         if (!buffer) return;
@@ -1416,12 +1425,19 @@ function inlineRuns(
             bold,
             italic,
             strike,
+            ...(bufferSmallCaps ? { smallCaps: true as const } : {}),
             href,
             annotationId: bufferId,
             anchor: bufferAnchor,
         });
         buffer = "";
         bufferAnchor = false;
+    }
+
+    function smallCapsAt(offset: number): boolean {
+        while (smallCapsIndex < smallCaps.length && smallCaps[smallCapsIndex]!.end <= offset) smallCapsIndex += 1;
+        const range = smallCaps[smallCapsIndex];
+        return !!range && range.start <= offset;
     }
 
     function annotationAt(offset: number): string | null {
@@ -1440,6 +1456,11 @@ function inlineRuns(
                 runs.push({ text: "", bold: false, italic: false, strike: false, href: null, annotationId: null, anchor: false, navigationId: target.id });
                 anchored.add(key);
             }
+        }
+        const caps = smallCapsAt(offsets[index]);
+        if (caps !== bufferSmallCaps) {
+            flush();
+            bufferSmallCaps = caps;
         }
         const id = annotationAt(offsets[index]);
         if (id !== bufferId) {

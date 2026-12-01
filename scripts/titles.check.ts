@@ -64,6 +64,19 @@ check(
     cleanTitle("Questions for SHWB") === "Questions for SHWB",
     cleanTitle("Questions for SHWB"),
 );
+for (const [label, raw, expected] of [
+    // The Drive filename, which came back "(Mcasa)".
+    ["an acronym spelled out before it survives", "Maryland Coalition Against Sexual Assault (MCASA) Membership Bill",
+        "Maryland Coalition Against Sexual Assault (MCASA) Membership Bill"],
+    ["an acronym spelled out after it survives", "NAACP (National Association for the Advancement of Colored People) Bill",
+        "NAACP (National Association for the Advancement of Colored People) Bill"],
+    ["every use of a spelled-out acronym survives", "Students for Fair Admissions (SFFA) Statement on SFFA Ruling",
+        "Students for Fair Admissions (SFFA) Statement on SFFA Ruling"],
+    ["a listed acronym survives without its name", "MCASA Membership Bill", "MCASA Membership Bill"],
+    ["a shouted word beside its initials is still shouting", "MOTION TO TABLE OVERSIGHT",
+        "Motion to Table Oversight"],
+    ["a shouted word in parentheses is still shouting", "Funding Bill (DRAFT)", "Funding Bill (Draft)"],
+] as const) check(label, cleanTitle(raw) === expected, cleanTitle(raw));
 check(
     "CHEW stays an acronym",
     cleanTitle("2_14 CHEW Meeting") === "2 14 CHEW Meeting",

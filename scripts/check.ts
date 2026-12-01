@@ -107,6 +107,7 @@ const SUITES = [
     "minute-title-ai",
     "document-date-ai",
     "render",
+    "small-caps",
     "outline",
     "when",
     "db",

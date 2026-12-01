@@ -1184,6 +1184,14 @@
     vertical-align: middle;
 }
 
+/* Text the author set in small caps in the Doc (lib/small-caps.ts). Neither
+   site font has small-capital letters, so the browser draws them by scaling
+   capitals, as Google Docs itself does. */
+.smallCaps {
+    font-variant-caps: small-caps;
+    letter-spacing: 0.02em;
+}
+
 .historyButton {
   display: inline-flex;
   width: 1em;

@@ -470,6 +470,7 @@ function Run({ run, gaps }: { run: InlineRun; gaps: boolean }) {
     if (run.navigationId) return <span id={run.navigationId} className={styles.sectionAnchor} />;
     let node: ReactNode = gaps ? withLineGaps(run.text) : run.text;
 
+    if (run.smallCaps) node = <span className={styles.smallCaps}>{node}</span>;
     if (run.strike) node = <s>{node}</s>;
     if (run.italic) node = <em>{node}</em>;
     if (run.bold) node = <strong>{node}</strong>;

@@ -5,9 +5,11 @@ import { redactedOffset, redactPersonalData, type RedactOptions } from "@/lib/ar
 import { sanitizeExportWithOffsets } from "@/lib/markdown";
 import { prisma } from "@/lib/prisma";
 import type { DocumentImage } from "@/lib/document-images";
+import { storedSmallCaps, type SmallCapsRange } from "@/lib/small-caps";
 
 export type CapturedImage = Omit<DocumentImage, "src"> & { bytes: Uint8Array; mimeType: string };
-export type CapturedDocument = { content: string; images: CapturedImage[] };
+/** `smallCaps` are ranges into `content`, like each image's offset. */
+export type CapturedDocument = { content: string; images: CapturedImage[]; smallCaps?: SmallCapsRange[] };
 export const mediaTextHash = (text: string) => createHash("sha256").update(text).digest("hex");
 
 /** Read embedded raster images only: no source URL fetches or executable SVG. */
@@ -43,26 +45,37 @@ export async function captureDocumentMedia(markdown: string): Promise<CapturedDo
 export function redactCapturedDocument(capture: CapturedDocument, options: RedactOptions = {}): CapturedDocument {
     const content = redactPersonalData(capture.content, options);
     if (content === capture.content) return capture;
-    return { content, images: capture.images.map(image => ({ ...image, offset: redactedOffset(capture.content, image.offset, options) })) };
+    const moved = (offset: number) => redactedOffset(capture.content, offset, options);
+    return { content, images: capture.images.map(image => ({ ...image, offset: moved(image.offset) })),
+        smallCaps: capture.smallCaps?.map(range => ({ start: moved(range.start), end: moved(range.end) }))
+            .filter(range => range.start < range.end) };
 }
 
 /** Capture once; retries cannot rewrite the media of a saved source occurrence. */
 export async function saveDocumentMedia(tx: Prisma.TransactionClient, versionId: string, capture: CapturedDocument) {
     await tx.documentMedia.upsert({ where: { versionId }, update: {}, create: {
-        versionId, contentHash: mediaTextHash(capture.content),
+        versionId, contentHash: mediaTextHash(capture.content), smallCaps: capture.smallCaps ?? [],
         images: { create: capture.images.map((image, ordinal) => ({ ...image, bytes: new Uint8Array(image.bytes), ordinal })) },
     } });
 }
 
 /** Return metadata only, and only for the exact published version and stored text. */
 export async function loadDocumentImages(documentId: string, content: string, versionId?: string, modifiedAt?: Date | null): Promise<DocumentImage[]> {
+    return (await loadDocumentMedia(documentId, content, versionId, modifiedAt)).images;
+}
+
+/** Images and small caps, with the same guarantee as `loadDocumentImages`. */
+export async function loadDocumentMedia(documentId: string, content: string, versionId?: string, modifiedAt?: Date | null): Promise<{ images: DocumentImage[]; smallCaps: SmallCapsRange[] }> {
     const media = await prisma.documentMedia.findFirst({
         where: { contentHash: mediaTextHash(content), version: { status: "published", revision: { documentId },
             ...(versionId ? { id: versionId } : { sourceModifiedTime: modifiedAt ?? null }) } },
         orderBy: { createdAt: "desc" },
-        select: { images: { orderBy: { ordinal: "asc" }, select: { id: true, offset: true, inline: true, alt: true, width: true, height: true } } },
+        select: { smallCaps: true, images: { orderBy: { ordinal: "asc" }, select: { id: true, offset: true, inline: true, alt: true, width: true, height: true } } },
     });
-    return (media?.images ?? []).map(({ id, ...image }) => ({ ...image, src: `/api/document-images/${id}` }));
+    return {
+        images: (media?.images ?? []).map(({ id, ...image }) => ({ ...image, src: `/api/document-images/${id}` })),
+        smallCaps: storedSmallCaps(media?.smallCaps, content.length),
+    };
 }
 
 export async function loadPublishedImage(id: string) {

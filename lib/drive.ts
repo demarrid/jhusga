@@ -10,7 +10,8 @@ import {
 import { restoreCellBreaks } from "@/lib/cells";
 import { appendWorkbookSheets, formatDelimited } from "@/lib/csv";
 import { sanitizeExport } from "@/lib/markdown";
-import { docxToText, docxToMarkdown, xlsxSheets } from "@/lib/office";
+import { docxRuns, docxToText, docxToMarkdown, xlsxSheets } from "@/lib/office";
+import { smallCapsRanges, type SmallCapsRange } from "@/lib/small-caps";
 
 /**
  * Read-only Google Drive access.
@@ -567,8 +568,29 @@ export async function exportDocumentWithMedia(fileId: string): Promise<CapturedD
         try { markdown = restoreCellBreaks(markdown, await exportFile(fileId, "text/html")); }
         catch { /* The markdown remains readable if the HTML export is unavailable. */ }
     }
-    return captureDocumentMedia(markdown);
+    const capture = await captureDocumentMedia(markdown);
+    return { ...capture, smallCaps: await exportSmallCaps(fileId, capture.content) };
 }
+
+/**
+ * Where the Doc is set in small caps, as ranges of `content`.
+ *
+ * Neither the markdown nor the HTML export says; the Word export does. Like
+ * the HTML export for tables it is a repair, not a requirement: if Drive
+ * will not produce it, the document is stored plain.
+ */
+export async function exportSmallCaps(fileId: string, content: string): Promise<SmallCapsRange[]> {
+    try {
+        const docx = await exportBinary(fileId, DOCX_EXPORT_MIME);
+        const runs = docx && docxRuns(docx);
+        return runs ? smallCapsRanges(content, runs) : [];
+    } catch (cause) {
+        if (cause instanceof DriveKeyError) throw cause;
+        return [];
+    }
+}
+
+const DOCX_EXPORT_MIME = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
 
 /**
  * Export a Google Slides deck as plain text.
@@ -636,8 +658,13 @@ const MAX_BINARY_BYTES = 20 * 1024 * 1024;
  * and are thrown.
  */
 async function exportWorkbook(fileId: string): Promise<Buffer | null> {
+    return exportBinary(fileId, XLSX_EXPORT_MIME);
+}
+
+/** A binary export (xlsx, docx), or null when Drive refuses it or it is too large. */
+async function exportBinary(fileId: string, mimeType: string): Promise<Buffer | null> {
     const params = new URLSearchParams({
-        mimeType: XLSX_EXPORT_MIME,
+        mimeType,
         supportsAllDrives: "true",
         key: apiKey(),
     });

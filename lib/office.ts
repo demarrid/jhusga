@@ -158,6 +158,33 @@ export function docxToText(buffer: Buffer): string | null {
 }
 
 
+/** One run of a .docx body: its text, and whether it is set in small capitals. */
+export type DocxRun = { text: string; smallCaps: boolean };
+
+/**
+ * Every text run of a .docx body, in reading order.
+ *
+ * For the formatting Drive's markdown export throws away: a Google Doc
+ * exported as Word still marks each run `<w:smallCaps w:val="1"/>`, where the
+ * markdown and HTML exports carry no trace of it. See lib/small-caps.ts.
+ */
+export function docxRuns(buffer: Buffer): DocxRun[] | null {
+    const xml = zipEntry(buffer, "word/document.xml")?.toString("utf8");
+    if (!xml) return null;
+    const runs: DocxRun[] = [];
+    // `\b` so `<w:rPr>` and `<w:rFonts>` are not read as runs.
+    for (const match of xml.matchAll(/<w:r\b[^>]*>([\s\S]*?)<\/w:r>/g)) {
+        const run = match[1]!;
+        const text = [...run.matchAll(/<w:t(?:\s[^>]*)?>([\s\S]*?)<\/w:t>|<w:(br|cr|tab)\b[^>]*\/>/g)]
+            .map(part => part[1] !== undefined ? decodeXml(part[1]) : part[2] === "tab" ? " " : "\n").join("");
+        if (!text) continue;
+        const style = /<w:rPr\b[^>]*>([\s\S]*?)<\/w:rPr>/.exec(run)?.[1] ?? "";
+        const smallCaps = /<w:smallCaps\b(?![^>]*w:val="(?:0|false|off)")[^>]*\/?>/.test(style);
+        runs.push({ text, smallCaps });
+    }
+    return runs;
+}
+
 /** Preserve Word's paragraph boundaries, emphasis, headings, lists and tables. */
 export function docxToMarkdown(buffer: Buffer): string | null {
     const zip = openZip(buffer);

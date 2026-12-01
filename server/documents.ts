@@ -2,7 +2,7 @@ import { documentQueryFilter } from "@/lib/document-query-filter";
 import { oldestAgenda } from "@/lib/meeting-agenda";
 import { amendmentReviewMessage } from "@/lib/amendment-clearance";
 import type { DocumentSection } from "@/lib/outline";
-import { loadDocumentImages } from "@/lib/document-media";
+import { loadDocumentMedia } from "@/lib/document-media";
 import type { DocumentImage } from "@/lib/document-images";
 import { sanitizeExport } from "@/lib/markdown";
 import { unstable_cache } from "next/cache";
@@ -995,6 +995,7 @@ export async function loadDocument(
         }).catch(() => null)
         : null;
     const access = sourceAccess({ ...document, redactedSourceStatus: document.redactedSource?.status ?? null });
+    const media = await loadDocumentMedia(document.id, document.content, versionId, imageVersionTime);
 
     return {
         slug: document.slug,
@@ -1060,7 +1061,8 @@ export async function loadDocument(
         // exactly as it came out of Drive -- and only the parse differs.
         // The "## Sources" footer of an archive record links the Drive file too.
         blocks: protectSourceLinks(renderDocument(document.content, document.documentAnnotations, {
-            images: await markSiteSeals(await loadDocumentImages(document.id, document.content, versionId, imageVersionTime)),
+            images: await markSiteSeals(media.images),
+            smallCaps: media.smallCaps,
             navigationTargets: agendaMatches.map(match => ({ id: `minutes-${match.startOffset}`, offset: match.startOffset })),
             sheetDelimiter: sheetDelimiter(document.mimeType),
         }), access),

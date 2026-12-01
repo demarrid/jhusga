@@ -329,6 +329,10 @@ model DocumentMedia {
     contentHash String
     createdAt DateTime @default(now())
     images DocumentImage[]
+    // Character ranges of the text set in small caps, which Drive's markdown
+    // export drops. [{ start, end }] into the text `contentHash` is of; see
+    // lib/small-caps.ts.
+    smallCaps Json @default("[]")
 }
 
 model DocumentImage {

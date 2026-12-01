@@ -57,6 +57,10 @@ const ACRONYMS = new Map(
         // only through the bills that fund them: "JHUMA Funding Bill Fall
         // 2026" is the Muslim Association, not somebody called Jhuma.
         "JHUMA", "SARU", "ABSA", "MELA", "PRDC",
+        // Maryland Coalition Against Sexual Assault, which the SGA joins by
+        // bill. Listed for the titles that use the acronym without spelling
+        // it out; see `spelledOutAcronyms` for the ones that do.
+        "MCASA",
     ].map((word) => [word.toLowerCase(), word]),
 );
 
@@ -89,10 +93,10 @@ const COMMITTEE_NAMES: Record<string, string> = {
  * short acronyms stuck end to end, and counting their letters in one lump
  * makes them long enough to look like shouting and come back as "Sga-fc".
  */
-function isShouting(word: string): boolean {
+function isShouting(word: string, spelledOut: ReadonlySet<string> = new Set()): boolean {
     const runs = word.match(/[A-Za-z]+/g) ?? [];
     return runs.some((run) => {
-        if (ACRONYMS.has(run.toLowerCase())) return false;
+        if (ACRONYMS.has(run.toLowerCase()) || spelledOut.has(run)) return false;
         if (run !== run.toUpperCase()) return false;
         // "OF" and "THE" are shouting even at three letters; "SGA" is not,
         // because it is listed above. Without this, a fully shouted PDF
@@ -100,6 +104,54 @@ function isShouting(word: string): boolean {
         if (MINOR_WORDS.has(run.toLowerCase())) return true;
         return run.length >= 4;
     });
+}
+
+/**
+ * The acronyms a title spells out for itself.
+ *
+ * "Maryland Coalition Against Sexual Assault (MCASA) Membership Bill" names
+ * the coalition and then its acronym. MCASA is five letters, so by length
+ * alone it is shouting and came back "(Mcasa)" -- and no list kept here can
+ * know every outside organisation a bill will fund or join. The title itself
+ * says: an all-caps run whose letters are the initials of the words right
+ * before it, or right after it, is the acronym of those words. Minor words
+ * may be skipped ("Center for Health Education and Wellness (CHEW)") or
+ * counted ("Office of Outreach (OO)"). Every use of an acronym in the title
+ * is kept once it is spelled out anywhere in it.
+ *
+ * A shouted word is not mistaken for one: "AGENDA" would need the six words
+ * beside it to start A, G, E, N, D, A. And the spelled-out words have to be
+ * written in ordinary case, because in a fully shouted title "MOTION TO
+ * TABLE OVERSIGHT" the "TO" does start the two words after it.
+ */
+function spelledOutAcronyms(words: string[]): Set<string> {
+    const initials = words.map((word) => word.replace(/[^A-Za-z]/g, ""));
+
+    // Whether `letters` are the initials of the words read from `index` in
+    // steps of `step` (-1 backwards, +1 forwards), skipping minor words at
+    // will. Backtracks, because "and" can either start a letter or be skipped.
+    const spells = (letters: string, index: number, step: 1 | -1): boolean => {
+        if (!letters) return true;
+        const word = initials[index];
+        if (word === undefined) return false;
+        if (!word) return spells(letters, index + step, step);
+        const next = step === -1 ? letters.slice(0, -1) : letters.slice(1);
+        const wanted = step === -1 ? letters[letters.length - 1] : letters[0];
+        if (word[0]!.toUpperCase() === wanted && word !== word.toUpperCase()
+            && spells(next, index + step, step)) return true;
+        return MINOR_WORDS.has(word.toLowerCase()) && spells(letters, index + step, step);
+    };
+
+    const found = new Set<string>();
+    words.forEach((word, index) => {
+        for (const run of word.match(/[A-Za-z]+/g) ?? []) {
+            if (run.length < 2 || run !== run.toUpperCase()) continue;
+            // "OF" and "THE" stay shouting; see `isShouting`.
+            if (MINOR_WORDS.has(run.toLowerCase())) continue;
+            if (spells(run, index - 1, -1) || spells(run, index + 1, 1)) found.add(run);
+        }
+    });
+    return found;
 }
 
 function capitaliseWord(word: string, isFirst: boolean): string {
@@ -133,10 +185,11 @@ export function cleanTitle(raw: string): string {
 
     if (!collapsed) return "";
 
-    return collapsed
-        .split(" ")
+    const words = collapsed.split(" ");
+    const spelledOut = spelledOutAcronyms(words);
+    return words
         .map((word, index) =>
-            isShouting(word) ? capitaliseWord(word, index === 0) : word,
+            isShouting(word, spelledOut) ? capitaliseWord(word, index === 0) : word,
         )
         .join(" ");
 }
