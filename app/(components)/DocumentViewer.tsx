@@ -4,7 +4,7 @@ import Image from "next/image";
 import { reflowRuns } from "@/lib/hard-wraps";
 import { runsText, type Block, type InlineRun, type TableRow } from "@/lib/render";
 import styles from "@/app/documents/document-detail.module.css";
-import { billTitlePage, presentBill, ruledSignatureCards, type BillTitleLine, signatureCards, signatureIdentity, TRANSMITTAL, transmittalRecipients } from "@/lib/bill-presentation";
+import { billTitlePage, presentBill, ruledSignatureCards, type BillHeaderImage, type BillTitleLine, signatureCards, signatureIdentity, TRANSMITTAL, transmittalRecipients } from "@/lib/bill-presentation";
 
 /**
  * Renders a parsed document with its cited passages highlighted.
@@ -15,9 +15,17 @@ import { billTitlePage, presentBill, ruledSignatureCards, type BillTitleLine, si
  * Anchors are plain `id`s, so linking to #annotation-<id> from a SourceChip
  * scrolls here and the :target rule emphasises the passage -- no client JS.
  */
-export default function DocumentViewer({ blocks }: { blocks: Block[] }) {
+/**
+ * `passed` puts the seal on a bill's title page: the seal marks legislation
+ * the Senate adopted, so a bill that has not passed shows none, even where
+ * its author pasted one into the template. A passed bill typed without one
+ * gets the site's own.
+ */
+export default function DocumentViewer({ blocks, passed = false }: { blocks: Block[]; passed?: boolean }) {
     const bill = presentBill(blocks);
     blocks = bill.blocks;
+    const seals: BillHeaderImage[] = !passed ? [] : bill.images.length ? bill.images
+        : [{ src: "/logo.png", width: 128, height: 128, alt: "", inline: true, seal: true }];
     // Some title pages export each centered line as a separate paragraph.
     // Group only the opening institutional title; preserve each run and ID.
     const title: Extract<Block, { kind: "paragraph" }>[] = [];
@@ -35,7 +43,7 @@ export default function DocumentViewer({ blocks }: { blocks: Block[] }) {
         <article className={styles.viewer}>
             {bill.header.length > 0 && (
                 <header className={styles.billHeader}>
-                    {bill.images.map((image, index) => image.seal
+                    {seals.map((image, index) => image.seal
                         // The site's own copy of the seal the letterhead embeds (lib/seal.ts).
                         ? <Image key={index} src="/logo.png" alt="Seal of the Student Government Association at Johns Hopkins"
                             width={128} height={128} className={styles.billSeal} />

@@ -71,8 +71,27 @@ export async function getRecentActivity(now?: Date): Promise<ActivityLane[]> {
 
 type CreditSession = { id: string; sessionNumber: number | null };
 
-async function loadRecentActivity(now: Date): Promise<{ lanes: ActivityLane[]; sessions: CreditSession[] }> {
+/**
+ * The ids of the bills and resolutions that passed: the same reading of the
+ * voting records, Senate minutes and confirmed passage the home carousel
+ * uses. A bill's title page carries the seal only when it is in this list.
+ */
+export async function getPassedLegislationIds(): Promise<string[]> {
+    if (demoModeEnabled()) return [];
+    return cachedPassedLegislationIds();
+}
 
+const cachedPassedLegislationIds = unstable_cache(
+    async () => {
+        const { legislation, passedOn } = await loadPassage(new Date());
+        return legislation.filter(document => passedOn.has(document.driveFileId)).map(document => document.id);
+    },
+    ["passed-legislation-v1"],
+    { tags: [ARCHIVE_CACHE_TAG], revalidate: ARCHIVE_CACHE_SECONDS },
+);
+
+/** The minutes and legislation, and when each piece of legislation passed. */
+async function loadPassage(now: Date) {
     const minutes = (await prisma.document.findMany({
         where: {
             meetingRole: "minutes",
@@ -177,6 +196,11 @@ async function loadRecentActivity(now: Date): Promise<{ lanes: ActivityLane[]; s
             }
         }
     }
+    return { minutes, legislation, passedOn, undatedPassage };
+}
+
+async function loadRecentActivity(now: Date): Promise<{ lanes: ActivityLane[]; sessions: CreditSession[] }> {
+    const { minutes, legislation, passedOn, undatedPassage } = await loadPassage(now);
 
     const grouped: Record<ActivityLaneId, { card: ActivityCard; when: number }[]> = {
         resolutions: [],

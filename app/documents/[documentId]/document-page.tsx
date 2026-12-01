@@ -10,6 +10,7 @@ import DocumentOutline from "@/app/(components)/DocumentOutline";
 import DocumentRestatement from "@/app/(components)/DocumentRestatement";
 import DocumentVersionSelector from "@/app/(components)/DocumentVersionSelector";
 import { getVersionedDocument, getDocumentVersionContent } from "@/server/document-versions";
+import { getPassedLegislationIds } from "@/server/activity";
 import DocumentDiff from "@/app/(components)/DocumentDiff";
 import { collapseUnchanged, diffLines } from "@/lib/diff";
 import DocumentViewer from "@/app/(components)/DocumentViewer";
@@ -106,6 +107,11 @@ export async function DocumentPageBody({ documentId, version, comparing = false 
     const previous = previousOption
         ? await getDocumentVersionContent(document, previousOption.id) : null;
     const comparison = previous !== null ? diffLines(previous, document.content) : null;
+    // The seal marks adopted legislation, so it goes on the latest text of a
+    // bill or resolution that passed, not on the drafts that came before.
+    const passed = view.selected.id === view.latest.id
+        && (document.kind.startsWith("bill.") || document.kind === "resolution")
+        && (await getPassedLegislationIds()).includes(document.id);
     // When the text shown was last changed, not when Drive last touched the
     // file: a comment or formatting save is folded into the version before it.
     const updatedAt = view.selected.modifiedAt ? new Date(view.selected.modifiedAt)
@@ -314,7 +320,7 @@ export async function DocumentPageBody({ documentId, version, comparing = false 
                         </> : <p>This is the earliest saved version; there is no previous version to compare.</p>}
                     </section>
                     </DocumentVersionSelector>}
-                    <DocumentSearchHighlight key={`search-${view.selected.id}`}><DocumentViewer key={`viewer-${view.selected.id}`} blocks={document.blocks} /></DocumentSearchHighlight>
+                    <DocumentSearchHighlight key={`search-${view.selected.id}`}><DocumentViewer key={`viewer-${view.selected.id}`} blocks={document.blocks} passed={passed} /></DocumentSearchHighlight>
                 </article>
                 )}
 
