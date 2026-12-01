@@ -1,7 +1,7 @@
 import { indexSections } from "../lib/outline";
 import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
-import { presentBill, ruledSignatureCards, signatureIdentity, TRANSMITTAL, transmittalRecipients } from "../lib/bill-presentation";
+import { billTitlePage, presentBill, ruledSignatureCards, signatureIdentity, TRANSMITTAL, transmittalRecipients } from "../lib/bill-presentation";
 import { renderDocument, runsText, blockSectionIds, type Block, type InlineRun } from "../lib/render";
 import { canonicalTitle } from "../lib/titles";
 import { extractContributors } from "../lib/contributors";
@@ -22,6 +22,19 @@ for (const content of [freedom, ai]) {
     assert.equal(result.header.filter(line => line.kind === "credit").length, 2);
     assert.equal(result.header.filter(line => line.kind === "reading").length, 1);
     assert.equal(result.blocks[0]?.kind, "heading");
+}
+{
+    // The title page: chamber, joiners, institution, and labels split from names.
+    const page = billTitlePage(presentBill(renderDocument(ai, [])).header);
+    assert.deepEqual(page.slice(0, 5).map(line => line.role), ["chamber", "joiner", "institution", "joiner", "institution"]);
+    assert.equal(page.find(line => line.role === "title")?.runs.map(run => run.text).join("").trim(), "Equitable Access to AI Tools");
+    const introduced = page.find(line => runsText(line.label).startsWith("Introduced by:"));
+    assert.equal(runsText(introduced!.runs).trim(), "Senator Isaac Zhang, Chair of Academic Affairs");
+    // A bill named on the line under its number, with no "A Bill to" line, is titled by it.
+    const named = ai.replace("A Resolution To Declare the Formal Opinion of the SGA\nEquitable Access to AI Tools\n", "MCASA Consortium Membership Bill of 2026\n");
+    const namedPage = billTitlePage(presentBill(renderDocument(named, [])).header);
+    assert.equal(runsText(namedPage.find(line => line.role === "title")!.runs).trim(), "MCASA Consortium Membership Bill of 2026");
+    assert(!namedPage.some(line => line.role === "purpose"));
 }
 assert.equal(canonicalTitle({ id: "ai", title: "SGA Resolution - Equitable Access to AI Tools revised.docx", content: ai, kind: "resolution", sessionNumber: 114, folderPath: "" }), "Equitable Access to AI Tools");
 assert.equal(canonicalTitle({ id: "minutes", title: "Notes", content: ai, kind: "minutes.committee", sessionNumber: 114, folderPath: "" }), null);

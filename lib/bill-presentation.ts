@@ -346,3 +346,53 @@ function presentPagedBill(blocks: Block[]): Block[] {
     if (navigation.length) result.push({ kind: "paragraph", runs: navigation });
     return result;
 }
+
+/**
+ * How a header line is set on the bill's title page. The template sets the
+ * chamber ("SENATE") large, the joining "of the" and "of" small, and the
+ * institution and the bill's name in small capitals, with the credits below.
+ */
+export type BillTitleRole = "chamber" | "joiner" | "institution" | "number" | "purpose" | "title" | "credit" | "reading";
+
+export type BillTitleLine = {
+    role: BillTitleRole;
+    /** "Introduced by:", split off so it can be set apart from the names. */
+    label: InlineRun[];
+    runs: InlineRun[];
+    sectionId?: string;
+};
+
+const JOINER = /^(?:of(?:\s+the)?|and|at|in)$/i;
+/** "Senate": one short word above the institution's name. */
+const CHAMBER = /^\p{L}{2,12}$/u;
+const CREDIT_LABEL_AT_START = new RegExp(String.raw`^[\s​-‍﻿]*` + CREDIT_LABEL.source.slice(1), "i");
+
+/**
+ * The title page's lines, in order. A lone purpose line that is the bill's
+ * name ("MCASA Consortium Membership Bill of 2026", with no "A Bill to ..."
+ * line above it) is set as the title. Only how lines are drawn changes: runs,
+ * anchors and the header's own kinds stay as presentBill gave them.
+ */
+export function billTitlePage(header: BillHeaderLine[]): BillTitleLine[] {
+    const purposes = header.filter(line => line.kind === "purpose");
+    const namedPurpose = !header.some(line => line.kind === "title") && purposes.length === 1 &&
+        !BILL_PURPOSE.test(matchingText(runsText(purposes[0]!.runs)).trim()) ? purposes[0] : undefined;
+    let chamberSeen = false;
+    return header.map(line => {
+        const text = matchingText(runsText(line.runs)).trim();
+        let role: BillTitleRole = line === namedPurpose ? "title" : line.kind;
+        if (line.kind === "institution") {
+            if (JOINER.test(text)) role = "joiner";
+            else if (!chamberSeen && CHAMBER.test(text)) role = "chamber";
+            if (role !== "joiner") chamberSeen = true;
+        }
+        let label: InlineRun[] = [];
+        let runs = line.runs;
+        const labelled = line.kind === "credit" ? CREDIT_LABEL_AT_START.exec(runsText(line.runs)) : null;
+        if (labelled) {
+            label = sliceRuns(line.runs, 0, labelled[0].length);
+            runs = sliceRuns(line.runs, labelled[0].length, runsText(line.runs).length);
+        }
+        return { role, label, runs, ...(line.sectionId ? { sectionId: line.sectionId } : {}) };
+    });
+}

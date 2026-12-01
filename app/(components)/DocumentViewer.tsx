@@ -1,10 +1,10 @@
-import type { CSSProperties, ReactNode } from "react";
+import { Fragment, type CSSProperties, type ReactNode } from "react";
 import Image from "next/image";
 
 import { reflowRuns } from "@/lib/hard-wraps";
 import { runsText, type Block, type InlineRun, type TableRow } from "@/lib/render";
 import styles from "@/app/documents/document-detail.module.css";
-import { presentBill, ruledSignatureCards, signatureCards, signatureIdentity, TRANSMITTAL, transmittalRecipients } from "@/lib/bill-presentation";
+import { billTitlePage, presentBill, ruledSignatureCards, type BillTitleLine, signatureCards, signatureIdentity, TRANSMITTAL, transmittalRecipients } from "@/lib/bill-presentation";
 
 /**
  * Renders a parsed document with its cited passages highlighted.
@@ -38,17 +38,25 @@ export default function DocumentViewer({ blocks }: { blocks: Block[] }) {
                     {bill.images.map((image, index) => image.seal
                         // The site's own copy of the seal the letterhead embeds (lib/seal.ts).
                         ? <Image key={index} src="/logo.png" alt="Seal of the Student Government Association at Johns Hopkins"
-                            width={96} height={96} className={styles.billSeal} />
+                            width={128} height={128} className={styles.billSeal} />
                         // Any other seal, such as the older gold one, is kept as embedded.
                         // eslint-disable-next-line @next/next/no-img-element
                         : <img key={index} src={image.src} width={image.width} height={image.height} alt={image.alt}
                             className={styles.billSeal} loading="lazy" />)}
-                    {bill.header.map((line, index) => (
-                        <div key={index} id={line.sectionId} data-bill-line={line.kind}
-                            className={line.sectionId ? styles.sectionAnchor : undefined}>
-                            {renderRuns(line.runs, false)}
-                        </div>
-                    ))}
+                    {titlePageGroups(billTitlePage(bill.header)).map((group, groupIndex) => {
+                        const lines = group.map((line, index) => (
+                            <div key={index} id={line.sectionId} data-bill-line={line.role}
+                                data-continued={line.role === "credit" && !line.label.length && index > 0 ? "" : undefined}
+                                className={line.sectionId ? styles.sectionAnchor : undefined}>
+                                {line.label.length > 0 && <span className={styles.billCreditLabel}>{renderRuns(line.label, false)}</span>}
+                                {renderRuns(line.runs, false)}
+                            </div>
+                        ));
+                        // The credits and reading sit together under a rule, as on the printed page.
+                        return group[0]!.role === "credit" || group[0]!.role === "reading"
+                            ? <div key={groupIndex} className={styles.billCredits}>{lines}</div>
+                            : <Fragment key={groupIndex}>{lines}</Fragment>;
+                    })}
                 </header>
             )}
             {titleLength > 1 && (
@@ -64,6 +72,18 @@ export default function DocumentViewer({ blocks }: { blocks: Block[] }) {
 
         </article>
     );
+}
+
+/** Title-page lines, with each run of credit and reading lines kept together. */
+function titlePageGroups(lines: BillTitleLine[]): BillTitleLine[][] {
+    const groups: BillTitleLine[][] = [];
+    const isCredit = (line: BillTitleLine) => line.role === "credit" || line.role === "reading";
+    for (const line of lines) {
+        const last = groups.at(-1);
+        if (last && isCredit(line) && isCredit(last[0]!)) last.push(line);
+        else groups.push([line]);
+    }
+    return groups;
 }
 
 function renderBlocks(blocks: Block[]): ReactNode {
