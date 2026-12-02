@@ -33,6 +33,14 @@ export const SYNC_FUNCTION_LIMIT_SECONDS = 60;
 export const SYNC_SLICE_BUDGET_MS = 40_000;
 
 /**
+ * How far into an invocation a model call may still be running. A file whose
+ * model work would outlast it is aborted and retried by the next slice, rather
+ * than the platform killing the function at the limit. What is left over is
+ * for the checkpoint and the hand-off request (two tries of five seconds).
+ */
+export const SYNC_HARD_DEADLINE_MS = 46_000;
+
+/**
  * How long an invocation holds a run. Longer than the function limit, so a
  * live slice is never preempted; once the platform has killed one, the lease
  * runs out and the next invocation can pick the run up.

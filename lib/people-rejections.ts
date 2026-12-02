@@ -8,6 +8,14 @@ export const PEOPLE_REJECTION_LOG = path.join('.archive-local', 'people-rejectio
 export async function logPeopleRejections(context: { documentId?: string; title: string; chunk: number; model: string },
     rejections: PeopleRejection[], destination = PEOPLE_REJECTION_LOG) {
     if (!rejections.length) return;
+    // Deployed functions have a read-only filesystem, so the log can only be
+    // written locally. Say why entries were skipped, never who they named.
+    if (process.env.VERCEL && destination === PEOPLE_REJECTION_LOG) {
+        const reasons = new Map<string, number>();
+        for (const { reason } of rejections) reasons.set(reason, (reasons.get(reason) ?? 0) + 1);
+        console.warn(`Skipped ${rejections.length} invalid people entries in chunk ${context.chunk}: ${[...reasons].map(([reason, count]) => `${count} × ${reason}`).join('; ')}.`);
+        return;
+    }
     try {
         await mkdir(path.dirname(destination), { recursive: true });
         const timestamp = new Date().toISOString();

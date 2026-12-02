@@ -56,17 +56,51 @@ export function parseExtractedPeople(value: unknown, content: string,
     }
     return people;
 }
+/** A chunk's raw model reply, kept so an interrupted extraction can resume. */
+export type PeopleChunkResult = { value: unknown; model: string };
+export type PeopleProgress = {
+    /** Chunks already extracted by an earlier, interrupted attempt, by index. */
+    done?: ReadonlyMap<number, PeopleChunkResult>;
+    /** Called as each new chunk finishes; awaited before the chunk counts as done. */
+    onChunk?: (index: number, result: PeopleChunkResult) => Promise<void>;
+};
+
+/** Chunks of one document extracted at once. Long minutes otherwise outlast a function. */
+export const PEOPLE_CHUNK_CONCURRENCY = 3;
+
 export async function extractDocumentPeople(document: PeopleDocument,
     generate = (user: string) => generateJson<unknown>({ system: PEOPLE_PROMPT, user, maxTokens: 16384 }),
-    logRejections = logPeopleRejections) {
+    logRejections = logPeopleRejections, progress: PeopleProgress = {}) {
+    const chunks = peopleChunks(document.content);
+    const results: (PeopleChunkResult | undefined)[] = chunks.map((_, index) => progress.done?.get(index));
+    let next = 0;
+    let failed = false;
+    const worker = async () => {
+        while (next < chunks.length && !failed) {
+            const index = next++;
+            if (results[index]) continue;
+            const content = chunks[index]!;
+            const result = await generate(JSON.stringify({ title: document.title, kind: document.kind, chunk: index + 1, content }))
+                .catch((error: unknown) => { failed = true; throw error; });
+            const rejections: PeopleRejection[] = [];
+            // Parse before saving, so a malformed reply is never kept as progress.
+            parseExtractedPeople(result.value, content, rejection => rejections.push(rejection));
+            await logRejections({ documentId: document.id, title: document.title, chunk: index + 1, model: result.model }, rejections);
+            const kept = { value: result.value, model: result.model };
+            await progress.onChunk?.(index, kept);
+            results[index] = kept;
+        }
+    };
+    // Let chunks already under way finish and save before reporting a failure.
+    const settled = await Promise.allSettled(Array.from({ length: Math.min(PEOPLE_CHUNK_CONCURRENCY, chunks.length) }, worker));
+    const failure = settled.find((outcome): outcome is PromiseRejectedResult => outcome.status === 'rejected');
+    if (failure) throw failure.reason;
+
     const people: ExtractedContributor[] = [];
     const models = new Set<string>();
-    for (const [index, content] of peopleChunks(document.content).entries()) {
-        const result = await generate(JSON.stringify({ title: document.title, kind: document.kind, chunk: index + 1, content }));
-        const rejections: PeopleRejection[] = [];
-        people.push(...parseExtractedPeople(result.value, content, rejection => rejections.push(rejection)));
-        await logRejections({ documentId: document.id, title: document.title, chunk: index + 1, model: result.model }, rejections);
-        models.add(result.model);
+    for (const [index, result] of results.entries()) {
+        people.push(...parseExtractedPeople(result!.value, chunks[index]!));
+        models.add(result!.model);
     }
     const unique = new Map(people.map(person => [JSON.stringify([person.name.toLocaleLowerCase(), person.role]), person]));
     return { people: [...unique.values()], model: [...models].join(',') || 'empty-document' };

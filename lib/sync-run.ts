@@ -6,6 +6,7 @@ import { MASTER_FOLDER_ID, MAX_LINK_ROUNDS } from "@/config/sga";
 import {
     REVISION_RETRIES_PER_RUN,
     SYNC_ABANDON_AFTER_MS,
+    SYNC_HARD_DEADLINE_MS,
     SYNC_LEASE_MS,
     SYNC_MAX_ATTEMPTS,
     SYNC_SLICE_BUDGET_MS,
@@ -18,6 +19,7 @@ import { minutesMissingRevisionHistory, refreshRevisionAuthors, revisionOAuthCon
 import { applyManualNameAliases, pruneStaleAliases, resetNameResolverCache } from "@/lib/names";
 import { prisma } from "@/lib/prisma";
 import { runAsBackgroundDatabaseWork } from "@/lib/database-priority";
+import { withWorkDeadline } from "@/lib/work-deadline";
 import { rebuildPassages } from "@/lib/search";
 import {
     type PendingLink,
@@ -366,9 +368,9 @@ const STEPS: Step[] = [
     },
     {
         name: "administratorReview", label: "Checking administrator names", needsMs: 20_000,
-        run: optional("Administrator review", async () => {
+        run: optional("Administrator review", async (slice) => {
             const { revisitAdministratorMentions } = await import("@/lib/administrator-backfill");
-            await revisitAdministratorMentions();
+            await revisitAdministratorMentions({ deadline: slice.deadline });
         }),
     },
     { name: "revisionAuthors", label: "Reading minutes authorship", needsMs: 15_000, skippable: true, run: revisionAuthorsStep },
@@ -583,6 +585,9 @@ export function runSyncSlice(
 async function runSliceNow(runId: string, budgetMs: number, steps: Step[]): Promise<SliceOutcome> {
     const startedAt = Date.now();
     const deadline = startedAt + budgetMs;
+    // Model calls still running at this point are aborted, so the slice ends
+    // on its own terms rather than being killed at the function limit.
+    const hardDeadline = deadline + (SYNC_HARD_DEADLINE_MS - SYNC_SLICE_BUDGET_MS);
     const leaseUntil = new Date(startedAt + (Number.isFinite(budgetMs) ? SYNC_LEASE_MS : 24 * 60 * 60_000));
 
     const claimed = await prisma.syncRun.updateMany({
@@ -652,9 +657,10 @@ async function runSliceNow(runId: string, budgetMs: number, steps: Step[]): Prom
             await save();
 
             const stepStarted = Date.now();
+            const current = step;
             let finished: boolean;
             try {
-                finished = await step.run(slice);
+                finished = await withWorkDeadline(hardDeadline, () => current.run(slice));
             } finally {
                 const spent = Date.now() - stepStarted;
                 state.summary.timings[step.name] = (state.summary.timings[step.name] ?? 0) + spent;
@@ -682,6 +688,15 @@ async function runSliceNow(runId: string, budgetMs: number, steps: Step[]): Prom
         return "finished";
     } catch (cause) {
         const message = cause instanceof Error ? cause.message : String(cause);
+        // Work aborted at the hard deadline did not fail; it ran out of this
+        // invocation. Keep the checkpoint and let the next slice retry the
+        // unit. The attempt count is not reset, so a unit that never fits is
+        // still skipped or fails the run after SYNC_MAX_ATTEMPTS.
+        if (step && Number.isFinite(hardDeadline) && Date.now() >= hardDeadline - 1_000) {
+            console.warn(`Sync run ${runId} ran out of time in ${step.name}; continuing in the next slice: ${message}`);
+            await save({ leaseUntil: null });
+            return "more";
+        }
         console.error(`Sync run ${runId} failed in ${step?.name ?? "finish"}:`, cause);
         await save({ status: "error", error: message, finishedAt: new Date(), leaseUntil: null, files: Prisma.DbNull });
         return "failed";

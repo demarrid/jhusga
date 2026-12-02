@@ -156,6 +156,29 @@ async function main() {
     assert.equal(row(stuck).leaseUntil, null);
     hangOn = null;
 
+    // Model work cut off at the hard deadline hands the run on instead of failing it.
+    const { workDeadline } = await import("../lib/work-deadline");
+    let seenDeadline: number | undefined;
+    const overrun: Step = {
+        name: "overrun", label: "Overrun", needsMs: 1, skippable: true,
+        run: async () => {
+            seenDeadline = workDeadline();
+            now = seenDeadline!;
+            throw new Error("Model work deadline reached");
+        },
+    };
+    const cutOff = await startSyncRun("cron", { steps: [overrun], exclusive: false });
+    const sliceStart = now;
+    assert.equal(await runSyncSlice(cutOff, 40_000, [overrun]), "more");
+    assert.equal(seenDeadline, sliceStart + 46_000, "model calls stop short of the function limit");
+    assert.equal(row(cutOff).status, "running");
+    assert.equal(row(cutOff).step, "overrun", "the unit is retried by the next slice");
+    assert.equal(row(cutOff).leaseUntil, null);
+    assert.equal(workDeadline(), undefined, "the deadline does not leak outside the slice");
+    const failing: Step = { name: "broken", label: "Broken", needsMs: 1, run: async () => { throw new Error("real failure"); } };
+    const broken = await startSyncRun("cron", { steps: [failing], exclusive: false });
+    assert.equal(await runSyncSlice(broken, 40_000, [failing]), "failed", "an error before the deadline still fails the run");
+
     const recovery = await startSyncRun("cron", { summariesOnly: true, exclusive: false });
     assert.equal(row(recovery).step, "model", "summary recovery starts without another Drive crawl");
     const recoverySteps: Step[] = [model, {

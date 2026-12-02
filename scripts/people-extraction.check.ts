@@ -109,6 +109,31 @@ async function main() {
     await assert.rejects(documentPeople('fixture', { ...document, content: long }, async () => { throw new Error('Model failed'); }), /Model failed/);
     assert.equal(cache, beforeFailure, 'failed generations cannot be cached as success');
     await assert.rejects(extractDocumentPeople({ ...document, content: long }, async () => ({ model: 'test', value: {} })), /Invalid/);
+
+    // A long document cut off partway keeps its finished chunks and resumes from them.
+    cache = null;
+    const generated: number[] = [];
+    const generateLong = (failOn?: number) => async (input: string) => {
+        const { chunk, content } = JSON.parse(input) as { chunk: number; content: string };
+        if (chunk === failOn) throw new Error('Model work deadline reached');
+        generated.push(chunk);
+        return { model: 'test', value: { people: content.includes('Zainab Ali reviewed this.')
+            ? [{ name: 'Zainab Ali', role: 'mentioned', evidence: 'Zainab Ali reviewed this.' }] : [] } };
+    };
+    const longDocument = { ...document, content: long };
+    await assert.rejects(documentPeople('fixture', longDocument,
+        (doc, _g, _l, progress) => extractDocumentPeople(doc, generateLong(2), async () => {}, progress)), /deadline/);
+    const saved = cache as unknown as { fingerprint: string; people: { chunks: Record<string, unknown> } };
+    assert.match(saved.fingerprint, /^partial:/, 'an interrupted extraction is never stored as complete');
+    assert.ok(saved.people.chunks['0'], 'finished chunks are kept');
+    assert.equal(saved.people.chunks['1'], undefined);
+    generated.length = 0;
+    const resumed = await documentPeople('fixture', longDocument,
+        (doc, _g, _l, progress) => extractDocumentPeople(doc, generateLong(), async () => {}, progress));
+    assert.ok(!generated.includes(1), 'saved chunks are not generated again');
+    assert.ok(generated.includes(2));
+    assert.deepEqual(resumed.people.map(person => person.name), ['Zainab Ali']);
+    assert.equal((cache as unknown as { fingerprint: string }).fingerprint, peopleFingerprint(longDocument));
     const db = new PGlite();
     try {
         await db.exec('CREATE TABLE "Document" ("id" TEXT PRIMARY KEY);');

@@ -7,6 +7,8 @@
  * in step with the framework.
  */
 
+import { effectiveDeadline } from "@/lib/work-deadline";
+
 export type AiProvider = "anthropic" | "openai" | "gemini";
 
 export type AiRequest = {
@@ -83,8 +85,9 @@ async function postJson(
     url: string,
     headers: Record<string, string>,
     body: unknown,
-    deadline?: number,
+    requested?: number,
 ): Promise<unknown> {
+    const deadline = effectiveDeadline(requested);
     const timeout = deadline === undefined ? REQUEST_TIMEOUT_MS : Math.min(REQUEST_TIMEOUT_MS, deadline - Date.now());
     if (timeout <= 0) throw new Error("Model work deadline reached");
     const response = await fetch(url, {
