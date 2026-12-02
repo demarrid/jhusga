@@ -255,6 +255,29 @@ async function passagesStep(slice: Slice): Promise<boolean> {
     return false;
 }
 
+/**
+ * Contact-page photos from their own Drive folder; see lib/headshots.ts.
+ * Unchanged photos cost nothing past one listing call, so a slice cut short
+ * picks up with the next photo. Decoration only: a failure is logged and the
+ * run carries on.
+ */
+async function headshotsStep(slice: Slice): Promise<boolean> {
+    if (slice.takeStuck()) {
+        console.warn("Headshots passed over: they did not finish within the time limit");
+        return true;
+    }
+    try {
+        const { syncHeadshots } = await import("@/lib/headshots");
+        const result = await syncHeadshots({ deadline: slice.deadline, onWritten: () => slice.checkpoint() });
+        for (const reason of result.passedOver) console.warn(`headshot skipped: ${reason}`);
+        console.log(`headshots: ${result.written} written, ${result.unchanged} unchanged, ${result.removed} removed`);
+        return result.complete;
+    } catch (error) {
+        console.warn("Headshots unavailable:", error instanceof Error ? error.message : String(error));
+        return true;
+    }
+}
+
 /** Summaries checkpoint independently and resume with a fresh invocation budget. */
 export async function modelStep(slice: Slice): Promise<boolean> {
     const { SUMMARY_RUN_BUDGET, summarizeStaleDocuments } = await import("@/lib/summarize");
@@ -394,6 +417,7 @@ const STEPS: Step[] = [
         name: "driveAccounts", label: "Matching Drive accounts", needsMs: 10_000,
         run: once(async (state) => { state.summary.driveAccountsLinked = await recordDriveAccounts(); }),
     },
+    { name: "headshots", label: "Updating headshots", needsMs: 15_000, skippable: true, run: headshotsStep },
     { name: "passages", label: "Updating the search index", needsMs: 10_000, run: passagesStep },
     { name: "model", label: "Writing summaries", needsMs: 40_000, modelWork: true, run: modelStep },
     { name: "sections", label: "Updating page sections", needsMs: 40_000, modelWork: true, run: sectionsStep },

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Image from "next/image";
 import Link from "next/link";
 
 import { getContactDirectory } from "@/server/contact";
@@ -6,6 +7,7 @@ import SourceChip from "@/app/(components)/SourceChip";
 import { getSessionString } from "@/app/utils";
 import { OFFICE_HOURS, OFFICE_HOURS_CHECKED } from "@/config/office-hours";
 import { formatDateShort } from "@/lib/dates";
+import { emailLocalPart, getHeadshotPaths } from "@/lib/headshots";
 import {
   membersByGroup,
   isEmptySeat,
@@ -53,7 +55,7 @@ function SectionLabel({ number, title }: { number: string; title: string }) {
 }
 
 export default async function Contact() {
-  const directory = await getContactDirectory();
+  const [directory, headshots] = await Promise.all([getContactDirectory(), getHeadshotPaths()]);
   const directorySections = membersByGroup(directory.members);
   const session = getSessionString();
 
@@ -126,43 +128,54 @@ export default async function Contact() {
                         ),
                       )}
                       <ul>
-                        {subgroup.rows.map(({ member, title, offices, committees }, index) => (
-                          <li className={styles.member} key={`${member.name}-${title ?? ""}-${index}`}>
-                            <div className={styles.memberIdentity}>
-                              {member.id ? (
-                                <Link href={`/documents?mode=find&person=${member.id}`}>
-                                  {member.name}
-                                </Link>
-                              ) : (
-                                <strong className={isEmptySeat(member.name) ? styles.emptySeat : undefined}>{member.name}</strong>
-                              )}
+                        {subgroup.rows.map(({ member, title, offices, committees }, index) => {
+                          const localPart = emailLocalPart(member.email);
+                          const headshot = localPart ? headshots.get(localPart) : undefined;
+                          return (
+                            <li className={styles.member} key={`${member.name}-${title ?? ""}-${index}`}>
+                              <div className={headshot ? `${styles.memberIdentity} ${styles.withHeadshot}` : styles.memberIdentity}>
+                                {/* Matched by the email's local part; the name beside it is the label. */}
+                                {headshot && (
+                                  <span className={styles.headshot}>
+                                    <Image src={headshot} alt="" fill unoptimized />
+                                  </span>
+                                )}
 
-                              {member.email && (
-                                <span className={styles.email}>
-                                  <a href={`mailto:${member.email}`}>{member.email}</a>
-                                  {member.emailSource && <SourceChip mini className={styles.emailChip} citation={chipFrom(member.emailSource)} />}
-                                </span>
-                              )}
-                            </div>
+                                {member.id ? (
+                                  <Link href={`/documents?mode=find&person=${member.id}`}>
+                                    {member.name}
+                                  </Link>
+                                ) : (
+                                  <strong className={isEmptySeat(member.name) ? styles.emptySeat : undefined}>{member.name}</strong>
+                                )}
 
-                            <div className={styles.memberDetails}>
-                              {/* Roles stay plain; the member name already links to their records. */}
-                              {(title || offices.length > 0) && (
-                                <div className={styles.positions}>
-                                  {[title, ...offices].filter(Boolean).map((position) => (
-                                    <span key={`${member.name}-${position}`}>{position}</span>
-                                  ))}
-                                </div>
-                              )}
+                                {member.email && (
+                                  <span className={styles.email}>
+                                    <a href={`mailto:${member.email}`}>{member.email}</a>
+                                    {member.emailSource && <SourceChip mini className={styles.emailChip} citation={chipFrom(member.emailSource)} />}
+                                  </span>
+                                )}
+                              </div>
 
-                              {committees.length > 0 && (
-                                <p className={styles.committees}>
-                                  Committees: {[...committees].sort((a, b) => a.localeCompare(b)).join(", ")}
-                                </p>
-                              )}
-                            </div>
-                          </li>
-                        ))}
+                              <div className={styles.memberDetails}>
+                                {/* Roles stay plain; the member name already links to their records. */}
+                                {(title || offices.length > 0) && (
+                                  <div className={styles.positions}>
+                                    {[title, ...offices].filter(Boolean).map((position) => (
+                                      <span key={`${member.name}-${position}`}>{position}</span>
+                                    ))}
+                                  </div>
+                                )}
+
+                                {committees.length > 0 && (
+                                  <p className={styles.committees}>
+                                    Committees: {[...committees].sort((a, b) => a.localeCompare(b)).join(", ")}
+                                  </p>
+                                )}
+                              </div>
+                            </li>
+                          );
+                        })}
                       </ul>
                     </div>
                   ))}

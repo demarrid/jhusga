@@ -700,7 +700,7 @@ async function exportBinary(fileId: string, mimeType: string): Promise<Buffer | 
  * file that is not shared is not a sync failure -- and on a file that is
  * larger than the archive is willing to hold in memory.
  */
-async function downloadFile(fileId: string): Promise<Uint8Array | null> {
+export async function downloadFile(fileId: string): Promise<Uint8Array | null> {
     const params = new URLSearchParams({
         alt: "media",
         supportsAllDrives: "true",

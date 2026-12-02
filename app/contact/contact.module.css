@@ -278,10 +278,33 @@
 }
 
 .memberIdentity {
+  position: relative;
+  /* Hug the name and email so a headshot can take their height. */
+  align-self: start;
   display: flex;
   align-items: flex-start;
   flex-direction: column;
   gap: 0.45rem;
+}
+
+/*
+ * The headshot hangs in the margin left of the row, so the name and email sit
+ * exactly where they would without it. Top and bottom insets make it as tall
+ * as the name and email together; the aspect ratio makes it as wide.
+ */
+.headshot {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  right: calc(100% + 0.75rem);
+  aspect-ratio: 1;
+  overflow: hidden;
+  border-radius: 50%;
+  background: #dce6ef;
+}
+
+.headshot > img {
+  object-fit: cover;
 }
 
 .memberIdentity > a,
@@ -360,6 +383,24 @@
 
   .sectionLabel {
     position: static;
+  }
+
+  /*
+   * One column leaves too little margin to hang the headshot in, so it moves
+   * inside the row: one name line + gap + one email line, the height it has
+   * on wider screens.
+   */
+  .withHeadshot {
+    --headshot-size: calc(1.3rem * 1.2 + 0.45rem + 0.78rem * 1.7);
+    padding-left: calc(var(--headshot-size) + 0.75rem);
+  }
+
+  .headshot {
+    right: auto;
+    bottom: auto;
+    left: 0;
+    width: var(--headshot-size);
+    height: var(--headshot-size);
   }
 }
 

@@ -322,6 +322,20 @@ model DocumentVersion {
     @@index([status, observedAt])
 }
 
+/// Contact-page headshots, read from the Drive headshots folder by the sync.
+/// Each Drive file is named for its owner's email address before the @.
+model Headshot {
+    localPart String @id
+    driveFileId String
+    /// Drive's modifiedTime for the file these bytes came from; unchanged files are not downloaded again.
+    sourceModifiedTime String
+    /// Short hash in the image URL, so a replaced photo is fetched afresh.
+    version String
+    mimeType String
+    bytes Bytes
+    updatedAt DateTime @updatedAt
+}
+
 // Image bytes and placement belong to a source occurrence, not deduplicated text.
 model DocumentMedia {
     versionId String @id
