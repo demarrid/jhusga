@@ -391,7 +391,7 @@
    * on wider screens.
    */
   .withHeadshot {
-    --headshot-size: calc(1.3rem * 1.2 + 0.45rem + 0.78rem * 1.7);
+    --headshot-size: calc(100px);
     padding-left: calc(var(--headshot-size) + 0.75rem);
   }
 
