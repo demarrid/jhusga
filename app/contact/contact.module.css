@@ -264,10 +264,12 @@
 }
 
 .member {
+  --row-padding: 1.4rem;
+
   display: grid;
   grid-template-columns: minmax(12rem, 0.75fr) minmax(18rem, 1.25fr);
   gap: clamp(2rem, 5vw, 5rem);
-  padding: 1.4rem 0;
+  padding: var(--row-padding) 0;
   border-top: 1px solid #bdcad7;
   transition: border-color 180ms ease, transform 180ms ease;
 }
@@ -289,13 +291,14 @@
 
 /*
  * The headshot hangs in the margin left of the row, so the name and email sit
- * exactly where they would without it. Top and bottom insets make it as tall
- * as the name and email together; the aspect ratio makes it as wide.
+ * exactly where they would without it. Its insets reach through the row's
+ * padding, so it fills a normal row from border to border (about 98px); the
+ * aspect ratio makes it as wide.
  */
 .headshot {
   position: absolute;
-  top: 0;
-  bottom: 0;
+  top: calc(-1 * var(--row-padding));
+  bottom: calc(-1 * var(--row-padding));
   right: calc(100% + 0.75rem);
   aspect-ratio: 1;
   overflow: hidden;
@@ -387,15 +390,20 @@
 
   /*
    * One column leaves too little margin to hang the headshot in, so it moves
-   * inside the row: one name line + gap + one email line, the height it has
-   * on wider screens.
+   * inside the row at the size it has on wider screens: row padding, one name
+   * line, the gap and one email line, then row padding again. The name and
+   * email centre on it, and the block is at least as tall, so the details
+   * below start under the circle rather than beside it.
    */
   .withHeadshot {
-    --headshot-size: calc(100px);
+    --headshot-size: calc(2 * var(--row-padding) + 1.3rem * 1.2 + 0.45rem + 0.78rem * 1.7);
+    min-height: var(--headshot-size);
+    justify-content: center;
     padding-left: calc(var(--headshot-size) + 0.75rem);
   }
 
   .headshot {
+    top: 0;
     right: auto;
     bottom: auto;
     left: 0;
