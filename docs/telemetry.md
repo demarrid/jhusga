@@ -19,8 +19,11 @@ scripts/telemetry-report.ts remains a legacy JSON log importer for old exports.
 
 ## What the metrics mean
 
-- request: arrivals by broad site section; separates prefetch and RSC from other
-  requests. Excludes static assets and auth. These are not page views.
+- request: no longer collected since December 3, 2026. It was counted in
+  proxy.ts, which had to match every page to do it; on Fluid compute that turned
+  each CDN cache hit into a function invocation and kept an instance alive,
+  most of the Vercel bill. Older rows remain in reports. For traffic, use
+  Vercel's request logs (`vercel logs requests`) or daily-browser.
 - database: ORM operation counts, failures, summed milliseconds; separates
   application, sync and local work. Not provider-billed SQL counts. Writes and
   reads made by the metrics system itself are excluded, but still cost database
@@ -55,8 +58,7 @@ a response when a minute has passed since its last write, at 100 operations,
 every 60 seconds in active processes, and on clean local exit. Flushing after
 every response made each request a billed database operation of its own, a
 large share of the total. Counts made since an instance's last write are lost
-if it shuts down first, so the totals undercount slightly. Proxy and
-application runtimes may flush separately.
+if it shuts down first, so the totals undercount slightly.
 
 Pending failures are retained for up to 10 minutes while the process survives.
 Buffers are capped at 500 aggregate keys plus one in-flight batch. Crashes,

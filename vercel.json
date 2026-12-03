@@ -2,6 +2,7 @@
     "git": {
         "deploymentEnabled": true
     },
+    "ignoreCommand": "git diff --quiet \"${VERCEL_GIT_PREVIOUS_SHA:-HEAD^}\" HEAD -- . ':(exclude)docs' ':(exclude)*.md' ':(exclude)scripts/*.check.ts' ':(exclude)scripts/check.ts' ':(exclude).claude'",
     "crons": [
         {
             "path": "/api/cron/sync",

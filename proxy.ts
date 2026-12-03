@@ -1,18 +1,16 @@
-import { recordMetric } from "@/lib/telemetry";
 import { NextResponse, type NextRequest } from "next/server";
-import { audience, requestKind, routeGroup, selfDeclaredAutomation } from "@/lib/telemetry-policy";
+import { selfDeclaredAutomation } from "@/lib/telemetry-policy";
 import { versionRoutePath } from "@/lib/version-route";
 import { disallowedForCrawlers } from "@/lib/crawl-policy";
 
+/**
+ * Runs only where the matcher below sends it. Every request it sees is a
+ * function invocation, and on Fluid compute keeping an instance alive for a
+ * cached page view is most of the bill, so it no longer counts requests for
+ * telemetry: that matched every page and turned each CDN cache hit into an
+ * invocation (December 2026).
+ */
 export function proxy(request: NextRequest) {
-    if (process.env.TELEMETRY_ENABLED === "true") {
-        const source = audience(request.headers);
-        if (source) {
-            try {
-                recordMetric("request", routeGroup(request.nextUrl.pathname), source, requestKind(request.headers));
-            } catch { /* Metrics must never prevent access. */ }
-        }
-    }
     // See lib/crawl-policy.ts: a self-declared crawler ignoring robots.txt.
     if (selfDeclaredAutomation(request.headers)
         && disallowedForCrawlers(request.nextUrl.pathname, request.nextUrl.searchParams)) {
@@ -35,7 +33,24 @@ function versionRewrite(request: NextRequest): NextResponse | null {
     url.pathname = versionRoutePath(match[1]!, searchParams.get("version"), searchParams.get("diff"));
     return NextResponse.rewrite(url);
 }
-// Excludes assets, sign-in, and preference changes.
-export const config = { matcher: ["/", "/documents/:path*", "/discussion/:path*", "/history/:path*",
-    "/about", "/contact", "/community/:path*", "/api/cron/:path*", "/api/sync/:path*",
-    "/api/documents/:path*", "/api/search/:path*"] };
+
+// Only requests the proxy acts on: version rewrites, and the paths
+// lib/crawl-policy.ts refuses to crawlers. Listing queries match one key each
+// (matchers cannot express "any of"). A plain document page, the home page and
+// the API never reach it. Keep in step with DISALLOWED_LISTING_PARAMS. Values
+// must stay literal: Next reads the matcher at build time.
+export const config = {
+    matcher: [
+        { source: "/documents/:id", has: [{ type: "query", key: "version" }] },
+        { source: "/documents/:id", has: [{ type: "query", key: "diff" }] },
+        "/documents/:id/version/:path*",
+        "/documents/:id/compare/:path*",
+        { source: "/documents", has: [{ type: "query", key: "q" }] },
+        { source: "/documents", has: [{ type: "query", key: "person" }] },
+        { source: "/documents", has: [{ type: "query", key: "role" }] },
+        { source: "/documents", has: [{ type: "query", key: "office" }] },
+        { source: "/documents", has: [{ type: "query", key: "sort" }] },
+        { source: "/documents", has: [{ type: "query", key: "lineage" }] },
+        { source: "/documents", has: [{ type: "query", key: "mode" }] },
+    ],
+};

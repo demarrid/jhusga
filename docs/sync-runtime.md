@@ -23,7 +23,12 @@ In production the hand-off goes to `VERCEL_PROJECT_PRODUCTION_URL`, not the
 origin the slice was invoked on: Vercel Cron arrives on the deployment's
 `*.vercel.app` hostname, where Deployment Protection answers the function's own
 POST with 401 (runs of November 24–25, 2026 stalled after one slice this way).
-Previews and local runs keep their own origin. The hand-off
+The production domain is behind the firewall's Bot Protection, which challenges
+the function's POST (user agent `node`) with 429. The custom firewall rule
+"Sync hand-off bypass" (POST to `/api/sync/continue` with an `Authorization:
+Bearer` header → Bypass) lets it through; the route still checks the secret.
+Removing that rule, or renaming the route, stalls every run after one slice
+again (runs of December 2–3, 2026 did). Previews and local runs keep their own origin. The hand-off
 follows only same-origin or apex/www HTTPS redirects, explicitly retaining
 authentication; automatic cross-origin redirects drop the bearer header.
 
