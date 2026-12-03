@@ -22,8 +22,14 @@ export const MANUAL_SYNC_COOLDOWN_MS = Number(
  * The function time limit every sync route declares, in seconds. The routes
  * have to repeat it as a literal for the build to read it; this is the number
  * the slice budget below is planned against.
+ *
+ * 300 on Pro. The slice budget stays at 40 seconds, so this does not lengthen
+ * slices; it gives a unit already under way room to finish. At 60 (the Hobby
+ * limit) a minutes file's Drive history, where Drive allows about one export
+ * every 8 seconds, was killed mid-file every hour from December 3, 2026 and
+ * saved nothing.
  */
-export const SYNC_FUNCTION_LIMIT_SECONDS = 60;
+export const SYNC_FUNCTION_LIMIT_SECONDS = 300;
 
 /**
  * How far into an invocation a sync slice keeps starting new work. What is

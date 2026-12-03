@@ -16,8 +16,8 @@ import { continueSyncRun, stalledSyncRun } from "@/lib/sync-run";
  */
 
 export const dynamic = "force-dynamic";
-// Keep this literal within the deployed Hobby plan limit; see config/sync.ts.
-export const maxDuration = 60;
+// Keep this literal equal to SYNC_FUNCTION_LIMIT_SECONDS in config/sync.ts.
+export const maxDuration = 300;
 
 export async function GET(request: Request) {
     if (!process.env.CRON_SECRET) {

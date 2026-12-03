@@ -1,14 +1,18 @@
 # Sync runtime and summary failures
 
 The manual sync includes News-Letter crawling. The scheduled Drive sync does not;
-News-Letter has its own cron. All sync, newsletter, and summary API routes declare a 60-second maxDuration
-to match the deployed Hobby plan limit. Newsletter and summary cron work budgets
-are capped at 40 seconds; the CLI newsletter default remains four minutes.
+News-Letter has its own cron. The sync and summary routes declare a 300-second
+maxDuration (`SYNC_FUNCTION_LIMIT_SECONDS`, the Pro limit); the newsletter
+route keeps 60. Work budgets are still 40 seconds, so slices are no longer than
+before: the rest of the limit lets a unit already under way finish. At 60, a
+minutes file's Drive history (Drive allows about one revision export every 8
+seconds) was killed partway every hour and never saved. The CLI newsletter
+default remains four minutes.
 
 ## Runs are worked in slices
 
-A full Drive pass takes two to three minutes, so no single 60-second invocation
-can do it. `lib/sync-run.ts` stores a run as a sequence of steps on its SyncRun
+A full Drive pass takes two to three minutes, and more with summaries, so it is
+not left to one invocation. `lib/sync-run.ts` stores a run as a sequence of steps on its SyncRun
 row: the walk, ingesting changed files, following links, each whole-corpus
 pass, the search index, then summaries, sections, and pruning. The walk's file
 list, each step's cursor, and the running counts live on the row as well,

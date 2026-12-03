@@ -29,8 +29,8 @@ import {
  */
 
 export const dynamic = "force-dynamic";
-// Keep this literal within the deployed Hobby plan limit; see config/sync.ts.
-export const maxDuration = 60;
+// Keep this literal equal to SYNC_FUNCTION_LIMIT_SECONDS in config/sync.ts.
+export const maxDuration = 300;
 
 function reply(status: number, ok: boolean, message: string, runId?: string) {
     return Response.json({ ok, message, ...(runId ? { runId } : {}) }, { status });
