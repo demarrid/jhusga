@@ -265,6 +265,7 @@
 
 .member {
   --row-padding: 1.4rem;
+  --hover-shift: 4px;
 
   display: grid;
   grid-template-columns: minmax(12rem, 0.75fr) minmax(18rem, 1.25fr);
@@ -274,9 +275,22 @@
   transition: border-color 180ms ease, transform 180ms ease;
 }
 
+.member:hover,
+.member:focus-within {
+  /* The hover shift is its own stacking context, so a source tooltip would
+     otherwise paint under the next row's positioned name. */
+  position: relative;
+  z-index: 1;
+}
+
 .member:hover {
   border-color: #68ace5;
-  transform: translateX(4px);
+  transform: translateX(var(--hover-shift));
+}
+
+/* Undo the row's hover shift so the headshot stays put while the text moves. */
+.member:hover .headshot {
+  transform: translateX(calc(-1 * var(--hover-shift)));
 }
 
 .memberIdentity {
@@ -299,11 +313,12 @@
   position: absolute;
   top: calc(-1 * var(--row-padding));
   bottom: calc(-1 * var(--row-padding));
-  right: calc(100% + 0.75rem);
+  right: calc(100% + 0.75rem + 10px);
   aspect-ratio: 1;
   overflow: hidden;
   border-radius: 50%;
   background: #dce6ef;
+  transition: transform 180ms ease;
 }
 
 .headshot > img {
@@ -424,7 +439,8 @@
     gap: 0.7rem;
   }
 
-  .member:hover {
+  .member:hover,
+  .member:hover .headshot {
     transform: none;
   }
 }
