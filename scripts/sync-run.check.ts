@@ -169,8 +169,13 @@ async function main() {
     };
     const cutOff = await startSyncRun("cron", { steps: [overrun], exclusive: false });
     const sliceStart = now;
-    assert.equal(await runSyncSlice(cutOff, 40_000, [overrun]), "more");
-    assert.equal(seenDeadline, sliceStart + 46_000, "model calls stop short of the function limit");
+    const { SYNC_SLICE_BUDGET_MS, SYNC_HARD_DEADLINE_MS, SYNC_FUNCTION_LIMIT_SECONDS } = await import("../config/sync");
+    assert.equal(await runSyncSlice(cutOff, SYNC_SLICE_BUDGET_MS, [overrun]), "more");
+    assert.equal(seenDeadline, sliceStart + SYNC_HARD_DEADLINE_MS, "model calls stop short of the function limit");
+    // A Drive history file has taken 145 s once started (December 3, 2026), and
+    // the checkpoint and hand-off need about 15 s after the model deadline.
+    assert.ok(SYNC_SLICE_BUDGET_MS + 145_000 <= SYNC_FUNCTION_LIMIT_SECONDS * 1000, "a unit started at the budget's end can finish");
+    assert.ok(SYNC_HARD_DEADLINE_MS + 15_000 <= SYNC_FUNCTION_LIMIT_SECONDS * 1000, "the hand-off fits after model work");
     assert.equal(row(cutOff).status, "running");
     assert.equal(row(cutOff).step, "overrun", "the unit is retried by the next slice");
     assert.equal(row(cutOff).leaseUntil, null);

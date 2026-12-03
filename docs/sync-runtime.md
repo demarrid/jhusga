@@ -3,8 +3,8 @@
 The manual sync includes News-Letter crawling. The scheduled Drive sync does not;
 News-Letter has its own cron. The sync and summary routes declare a 300-second
 maxDuration (`SYNC_FUNCTION_LIMIT_SECONDS`, the Pro limit); the newsletter
-route keeps 60. Work budgets are still 40 seconds, so slices are no longer than
-before: the rest of the limit lets a unit already under way finish. At 60, a
+route keeps 60. A slice starts new work for 120 seconds and leaves the rest for
+a unit already under way, the checkpoint and the hand-off. At 60, a
 minutes file's Drive history (Drive allows about one revision export every 8
 seconds) was killed partway every hour and never saved. The CLI newsletter
 default remains four minutes.
@@ -18,8 +18,8 @@ pass, the search index, then summaries, sections, and pruning. The walk's file
 list, each step's cursor, and the running counts live on the row as well,
 because the next slice is usually a different process.
 
-Each invocation claims the run with a lease, starts new work for 40 seconds
-(`SYNC_SLICE_BUDGET_MS`), checkpoints after every file or pass, and leaves the
+Each invocation claims the run with a lease, starts new work for 120 seconds
+(`SYNC_SLICE_BUDGET_MS`; 40 under the old 60-second limit), checkpoints after every file or pass, and leaves the
 rest of its limit for the unit already under way. If work remains it hands the
 run on by POSTing to `/api/sync/continue` with `Authorization: Bearer
 $CRON_SECRET`; that route answers at once and does its slice after responding.
@@ -39,12 +39,14 @@ authentication; automatic cross-origin redirects drop the bearer header.
 - `/api/cron/sync` and the Request sync button start a run and return. The
   button then polls `GET /api/sync?run=<id>` for progress.
 - A slice the platform kills loses only the unit it was on. Its lease expires
-  after 75 seconds and the run resumes from the last checkpoint.
+  after 315 seconds (the function limit plus 15) and the run resumes from the last checkpoint.
 - Vercel's recursion protection forwards the originating `x-vercel-id` on the
   function's own fetches and answers a long enough chain of self-invocations
   with HTTP 508 (Loop Detected). Runs of November 15–26, 2026 got only 1–15
   summaries before the chain was cut, then waited for the next daily cron. A
-  508 is not retried: the same chain gets the same answer.
+  508 is not retried: the same chain gets the same answer. The 120-second
+  budget makes each hop do three times what a 40-second one did (December 3,
+  2026: a chain reached the 508 after about five hops).
 - `/api/cron/resume` is listed in `vercel.json` once per hour (Hobby allows
   each cron job only once a day). It resumes the oldest stalled run as a fresh
   chain, never starts one, and does nothing while any run is live, so the
@@ -69,7 +71,7 @@ and contributor identity resolution stay sequential. Linked Drive metadata reads
 also use bounded workers; directory category, email, and seat lookups are loaded
 once per session rather than once per person.
 
-Summaries run before page sections, with a fresh 40-second slice. Each result
+Summaries run before page sections, with a fresh slice. Each result
 checkpoints the considered document IDs and the attempt count. Further slices
 exclude those IDs, so a failed document cannot monopolize a run. The existing
 25-attempt allowance applies across all slices, not afresh in each invocation.

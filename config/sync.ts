@@ -23,11 +23,9 @@ export const MANUAL_SYNC_COOLDOWN_MS = Number(
  * have to repeat it as a literal for the build to read it; this is the number
  * the slice budget below is planned against.
  *
- * 300 on Pro. The slice budget stays at 40 seconds, so this does not lengthen
- * slices; it gives a unit already under way room to finish. At 60 (the Hobby
- * limit) a minutes file's Drive history, where Drive allows about one export
- * every 8 seconds, was killed mid-file every hour from December 3, 2026 and
- * saved nothing.
+ * 300 on Pro. At 60 (the Hobby limit) a minutes file's Drive history, where
+ * Drive allows about one export every 8 seconds, was killed mid-file every
+ * hour from December 3, 2026 and saved nothing.
  */
 export const SYNC_FUNCTION_LIMIT_SECONDS = 300;
 
@@ -35,8 +33,14 @@ export const SYNC_FUNCTION_LIMIT_SECONDS = 300;
  * How far into an invocation a sync slice keeps starting new work. What is
  * left of the function limit is for the file or pass already under way, the
  * checkpoint after it, and handing the run to the next invocation.
+ *
+ * 120 s rather than the whole limit: one Drive history file has taken 145 s
+ * once started, and must still finish when started just before the budget
+ * ends. Was 40 s under the 60 s limit; Vercel's recursion protection (508)
+ * allows only a few hand-offs per chain, so each hop now does three times the
+ * work and summaries catch up in fewer hourly resumes.
  */
-export const SYNC_SLICE_BUDGET_MS = 40_000;
+export const SYNC_SLICE_BUDGET_MS = 120_000;
 
 /**
  * How far into an invocation a model call may still be running. A file whose
@@ -44,7 +48,7 @@ export const SYNC_SLICE_BUDGET_MS = 40_000;
  * than the platform killing the function at the limit. What is left over is
  * for the checkpoint and the hand-off request (two tries of five seconds).
  */
-export const SYNC_HARD_DEADLINE_MS = 46_000;
+export const SYNC_HARD_DEADLINE_MS = 150_000;
 
 /**
  * How long an invocation holds a run. Longer than the function limit, so a
