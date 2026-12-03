@@ -5,7 +5,15 @@ import { administratorLookupBudgetRemaining, administratorLookupCacheKey } from 
 
 const CURSOR_KEY = "administrator-backfill:v1";
 
-/** A persisted scan cursor eventually visits old minutes as well as new ones.
+/**
+ * How far back the review looks, by document date. Older minutes were reviewed
+ * when they were ingested; revisiting the whole archive re-ran people
+ * extraction on hundreds of documents for a check that, past 90 days, cannot
+ * resolve anyone from the current directory anyway (lib/administrator-lookup.ts).
+ */
+export const ADMINISTRATOR_REVIEW_DAYS = 30;
+
+/** A persisted scan cursor works through recent minutes, then starts over.
  * Search/cache budgets are shared with ordinary ingestion. */
 export async function revisitAdministratorMentions(
     {deadline = Number.POSITIVE_INFINITY}: {deadline?: number} = {},
@@ -18,13 +26,14 @@ export async function revisitAdministratorMentions(
     const regulars = await loadRegulars();
     let documentsRevisited = 0;
     let inspected = 0;
+    const since = new Date(Date.now() - ADMINISTRATOR_REVIEW_DAYS * 86_400_000);
     // Saved however the scan ends, including when a document's model work is
     // cut off by the sync's deadline: otherwise every interrupted pass starts
     // again from the same documents and never gets past them.
     try {
         while (inspected < 100 && administratorLookupBudgetRemaining() > 0 && Date.now() < deadline) {
             const documents = await prisma.document.findMany({
-                where:{OR:[{kind:{startsWith:"minutes."}},{kind:"unknown",title:{contains:"town hall",mode:"insensitive"}}],reviewState:"published",datedAt:{not:null},content:{not:""},
+                where:{OR:[{kind:{startsWith:"minutes."}},{kind:"unknown",title:{contains:"town hall",mode:"insensitive"}}],reviewState:"published",datedAt:{gte:since},content:{not:""},
                     ...(cursor ? {id:{gt:cursor}} : {})},
                 select:{id:true,title:true,kind:true,content:true,datedAt:true},
                 orderBy:{id:"asc"},take:20,

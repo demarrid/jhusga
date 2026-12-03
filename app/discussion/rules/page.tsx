@@ -110,7 +110,7 @@ export default function Rules() {
             </section>
 
             </div>
-            <Link className={styles.backLink} href="/discussion">← Back to the discussion</Link>
+            <Link className={styles.backLink} href="/discussion" prefetch={false}>← Back to the discussion</Link>
           </div>
         </main>
     );

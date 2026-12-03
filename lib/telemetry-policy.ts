@@ -9,10 +9,16 @@ export function routeGroup(path: string): string {
     }
     return ["documents", "discussion", "history", "about", "contact", "community"].includes(first) ? first : "other";
 }
+/** A client that names itself a bot, crawler or script. Others may still be one. */
+export function selfDeclaredAutomation(headers: Headers): boolean {
+    return /bot|crawler|spider|slurp|facebookexternalhit|meta-externalagent|headless|curl|wget|python|playwright/i
+        .test(headers.get("user-agent") ?? "");
+}
+
 export function audience(headers: Headers): string | null {
     if (headers.get("dnt") === "1" || headers.get("sec-gpc") === "1") return null;
 
-    if (/bot|crawler|spider|slurp|facebookexternalhit|meta-externalagent|headless|curl|wget|python|playwright/i.test(headers.get("user-agent") ?? "")) return "self-declared-automation";
+    if (selfDeclaredAutomation(headers)) return "self-declared-automation";
     return "unknown";
 }
 export function requestKind(headers: Headers): string {

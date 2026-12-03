@@ -76,7 +76,7 @@ export default async function Thread({
           <div className={styles.content}>
            <article className={styles.thread}>
             <p className={styles.breadcrumb}>
-                <Link href="/discussion">
+                <Link href="/discussion" prefetch={false}>
                     Discussion
                 </Link>
                 {" · "}

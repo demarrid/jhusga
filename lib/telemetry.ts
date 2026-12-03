@@ -12,6 +12,9 @@ let pending: { id: string; rows: Metric[]; at: number } | undefined;
 let flushing: Promise<boolean> | undefined;
 let timer: ReturnType<typeof setInterval> | undefined;
 let cleanupAt = 0;
+/** Counts made since the last write are lost if the instance ends first. */
+const FLUSH_GAP_MS = 60_000;
+let lastFlushAt = 0;
 const retry = new MetricRetry();
 export const telemetryEnabled = () => process.env.TELEMETRY_ENABLED === "true";
 
@@ -26,11 +29,17 @@ export function recordMetric(metric: "request" | "database" | "database-error" |
     row.count++; row.errors += errors; row.durationMs += durationMs;
     buckets.set(key, row);
     if (!timer) {
-        timer = setInterval(() => { void flushMetrics(); }, 60_000); timer.unref();
+        timer = setInterval(() => { void flushMetrics(); }, FLUSH_GAP_MS); timer.unref();
         process.once("beforeExit", () => { void flushMetrics(); });
     }
-    try { after(async () => { await flushMetrics(); }); } catch { /* CLI uses timer / explicit drain. */ }
-    if (row.count >= 100) void flushMetrics();
+    // At most one write per gap per instance. Flushing after every response
+    // made each request -- a crawler's cached page hit included -- a database
+    // operation of its own, which was a large share of the billed total.
+    if (Date.now() - lastFlushAt >= FLUSH_GAP_MS) {
+        lastFlushAt = Date.now();
+        try { after(async () => { await flushMetrics(); }); } catch { /* CLI uses timer / explicit drain. */ }
+    }
+    if (row.count >= 100) { lastFlushAt = Date.now(); void flushMetrics(); }
 }
 export async function flushMetrics(): Promise<boolean> {
     if (!retry.ready()) return false;

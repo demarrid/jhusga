@@ -102,6 +102,8 @@ const SUITES = [
     "summary-continuation",
     "sync-batching",
     "sync-run",
+    "version-route",
+    "crawl-policy",
     "titles",
     "slugs",
     "minute-title-ai",

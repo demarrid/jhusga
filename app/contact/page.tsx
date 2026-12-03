@@ -142,7 +142,7 @@ export default async function Contact() {
                                 )}
 
                                 {member.id ? (
-                                  <Link href={`/documents?mode=find&person=${member.id}`}>
+                                  <Link href={`/documents?mode=find&person=${member.id}`} prefetch={false}>
                                     {member.name}
                                   </Link>
                                 ) : (

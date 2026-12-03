@@ -7,7 +7,7 @@ import styles from "./Header.module.css";
 
 export default function Header() {
   return (
-    <header className={styles.header}>
+    <header className={styles.header} data-site-header="">
       <div className={styles.inner}>
         <Link className={styles.identity} href="/" aria-label="JHU SGA home">
           <Image

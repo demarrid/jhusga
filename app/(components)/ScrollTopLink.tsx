@@ -8,7 +8,7 @@ type ScrollTopLinkProps = {
   href: string;
   className?: string;
   children: ReactNode;
-} & Pick<ComponentProps<typeof Link>, "aria-label">;
+} & Pick<ComponentProps<typeof Link>, "aria-label" | "prefetch">;
 
 export default function ScrollTopLink({
   href,

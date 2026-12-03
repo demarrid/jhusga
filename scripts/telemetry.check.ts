@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { PGlite } from "@electric-sql/pglite";
 import { MERGE_METRICS_SQL } from "../lib/telemetry-store";
-import { audience, routeGroup, requestKind } from "../lib/telemetry-policy";
+import { audience, routeGroup, requestKind, selfDeclaredAutomation } from "../lib/telemetry-policy";
 import { retryConnectionLimit } from "../lib/database-client";
 import { measureDatabase } from "../lib/telemetry";
 
@@ -53,6 +53,10 @@ async function main() {
     assert.equal(audience(new Headers({ "sec-gpc": "1" })), null);
     assert.equal(audience(new Headers({ "user-agent": "Googlebot" })), "self-declared-automation");
     assert.equal(audience(new Headers({ "user-agent": "Mozilla" })), "unknown");
+    assert.equal(selfDeclaredAutomation(new Headers({ "user-agent": "Mozilla/5.0 (compatible; GPTBot/1.2)" })), true);
+    assert.equal(selfDeclaredAutomation(new Headers({ "user-agent": "Mozilla/5.0 HeadlessChrome/140.0" })), true);
+    assert.equal(selfDeclaredAutomation(new Headers({ "user-agent": "Mozilla/5.0 (Windows NT 10.0) Chrome/152.0" })), false);
+    assert.equal(selfDeclaredAutomation(new Headers()), false);
     assert.equal(routeGroup("/documents/private-id?secret=search"), "documents");
     assert.equal(requestKind(new Headers({ "next-router-prefetch": "1" })), "prefetch");
     assert.equal(await measureDatabase(async () => 42), 42);

@@ -311,6 +311,7 @@ function DocumentCard({
                                 <Link
                                     key={id}
                                     href={`/documents?mode=find&person=${id}`}
+                                    prefetch={false}
                                     className={entry.roles.every((role) => role === "mentioned")
                                         ? `${styles.contributorChip} ${styles.contributorChipMention}`
                                         : styles.contributorChip}

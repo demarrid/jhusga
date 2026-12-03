@@ -18,10 +18,12 @@ export default function Footer() {
         </ScrollTopLink>
 
         <nav className={styles.navigation} aria-label="Footer navigation">
+          {/* As in the header: the listing and the forum render on request,
+              so they load only when a reader opens them. */}
           <ScrollTopLink href="/about">About</ScrollTopLink>
-          <ScrollTopLink href="/documents">Documents</ScrollTopLink>
+          <ScrollTopLink href="/documents" prefetch={false}>Documents</ScrollTopLink>
           <ScrollTopLink href="/contact">Contact</ScrollTopLink>
-          <ScrollTopLink href="/discussion">Discussion</ScrollTopLink>
+          <ScrollTopLink href="/discussion" prefetch={false}>Discussion</ScrollTopLink>
           <ScrollTopLink href="/history">History</ScrollTopLink>
         </nav>
       </div>

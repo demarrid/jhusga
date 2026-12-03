@@ -38,7 +38,7 @@ export default async function Home() {
           </h1>
 
           {/* This prompt is an invitation to ask the archive, not browse it. */}
-          <Link className={styles.primaryLink} href="/documents?mode=ask" target="_blank" rel="noopener noreferrer">
+          <Link className={styles.primaryLink} href="/documents?mode=ask" prefetch={false} target="_blank" rel="noopener noreferrer">
             <span>See what happened this week</span>
             <span className={styles.arrow} aria-hidden="true">↗</span>
           </Link>
@@ -77,7 +77,7 @@ export default async function Home() {
 
         <ul className={styles.quickLinksList}>
           <li>
-            <Link href="/documents" target="_blank" rel="noopener noreferrer">
+            <Link href="/documents" prefetch={false} target="_blank" rel="noopener noreferrer">
               <span className={styles.quickLinkName}>Documents</span>
               <span className={styles.arrow} aria-hidden="true">↗</span>
               <span className={styles.quickLinkNote}>
@@ -96,7 +96,7 @@ export default async function Home() {
             </Link>
           </li>
           <li>
-            <Link href="/discussion" target="_blank" rel="noopener noreferrer">
+            <Link href="/discussion" prefetch={false} target="_blank" rel="noopener noreferrer">
               <span className={styles.quickLinkName}>Discussion</span>
               <span className={styles.arrow} aria-hidden="true">↗</span>
               <span className={styles.quickLinkNote}>

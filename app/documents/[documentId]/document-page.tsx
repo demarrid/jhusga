@@ -35,11 +35,10 @@ import styles from "../document-detail.module.css";
 /**
  * The document page, shared by two routes.
  *
- * `page.tsx` renders the latest version and is cached (ISR), because crawlers
- * and readers mostly open a document by its plain URL. A `?version=` or
- * `?diff=` URL is rewritten by `proxy.ts` to `version/page.tsx`, which renders
- * on request. The search-return link reads `?returnTo=` in the browser, so it
- * never makes a page dynamic.
+ * `page.tsx` renders the latest version. A `?version=` or `?diff=` URL is
+ * rewritten by `proxy.ts` to `version/[versionId]/[mode]/page.tsx`, with the
+ * choice in the path. Both are cached (ISR). The search-return link reads
+ * `?returnTo=` in the browser, so it never makes a page dynamic.
  */
 
 /** What either route knows about the request. */
@@ -374,6 +373,7 @@ export async function DocumentPageBody({ documentId, version, comparing = false 
                                                 <Link
                                                     className={person.mentionOnly ? styles.mentionedName : undefined}
                                                     href={`/documents?mode=find&person=${person.id}`}
+                                                    prefetch={false}
                                                     title={person.tooltip}
                                                 >
                                                     {person.name}

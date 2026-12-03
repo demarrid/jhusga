@@ -23,7 +23,7 @@ export default function Community() {
                 Public conversation is available now in Discussion. Additional
                 campus resources will appear here as they are published.
               </p>
-              <Link className={styles.discussionLink} href="/discussion">
+              <Link className={styles.discussionLink} href="/discussion" prefetch={false}>
                 Open the discussion →
               </Link>
             </div>

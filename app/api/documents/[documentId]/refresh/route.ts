@@ -1,6 +1,7 @@
 import { invalidateArchiveCache, invalidateDocument } from "@/lib/archive-cache";
 import { demoModeEnabled } from "@/lib/data-mode";
 import { consumeRateLimit } from "@/lib/ratelimit";
+import { selfDeclaredAutomation } from "@/lib/telemetry-policy";
 import { refreshDocument } from "@/server/document-refresh";
 import { getLatestPublishedVersionId } from "@/server/document-versions";
 
@@ -16,7 +17,11 @@ export async function POST(request: Request, { params }: {
             return new Response(null, { status: 403 });
         }
     } catch { return new Response(null, { status: 403 }); }
-    if (demoModeEnabled()) return Response.json({ latestVersionId: null });
+    // The page asks only after a person interacts; this catches the bots that
+    // say what they are and do it anyway. Neither check costs a query.
+    if (demoModeEnabled() || selfDeclaredAutomation(request.headers)) {
+        return Response.json({ latestVersionId: null });
+    }
     const { documentId } = await params;
     try {
         const changed = await refreshDocument(documentId, async () => {

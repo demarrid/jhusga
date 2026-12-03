@@ -6,6 +6,12 @@
       "runtimeExecutable": "wsl",
       "runtimeArgs": ["-d", "kali-linux", "--cd", "/home/thera/jhusga", "--", "npm", "run", "dev"],
       "port": 3000
+    },
+    {
+      "name": "demo",
+      "runtimeExecutable": "wsl",
+      "runtimeArgs": ["-d", "kali-linux", "--cd", "/home/thera/jhusga", "--", "env", "JHUSGA_DATA_MODE=demo", "npx", "next", "dev", "-p", "3001"],
+      "port": 3001
     }
   ]
 }

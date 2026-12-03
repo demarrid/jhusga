@@ -7,14 +7,65 @@ import styles from "./DocumentUpdateBanner.module.css";
 // the next document should not start a Drive check.
 const SOURCE_CHECK_DELAY_MS = 8_000;
 
+// Input a person makes and a page cannot fake for itself. Scrolling is left
+// out: a script can scroll, and the event it fires is still marked trusted.
+const HUMAN_EVENTS = ["pointermove", "pointerdown", "keydown", "wheel", "touchstart"] as const;
+
+/**
+ * Each check reads Drive and the database, and crawlers that run scripts
+ * would otherwise start one on every page they load. So the check waits for
+ * both the delay and a sign of a person: real input while the tab is in view,
+ * from a browser that is not under automation.
+ */
+function afterHumanVisit(start: () => void): () => void {
+    if (navigator.webdriver) return () => {};
+    let waited = false;
+    let interacted = false;
+    let started = false;
+    const maybeStart = () => {
+        if (started || !waited || !interacted) return;
+        started = true;
+        start();
+    };
+    const onInput = (event: Event) => {
+        if (!event.isTrusted || document.visibilityState !== "visible") return;
+        interacted = true;
+        for (const name of HUMAN_EVENTS) window.removeEventListener(name, onInput);
+        maybeStart();
+    };
+    for (const name of HUMAN_EVENTS) window.addEventListener(name, onInput, { passive: true });
+    const timer = window.setTimeout(() => { waited = true; maybeStart(); }, SOURCE_CHECK_DELAY_MS);
+    return () => {
+        window.clearTimeout(timer);
+        for (const name of HUMAN_EVENTS) window.removeEventListener(name, onInput);
+    };
+}
+
+/** The site header's height, so the notice pins just below it at any width. */
+function useHeaderOffset(active: boolean): number {
+    const [offset, setOffset] = useState(0);
+    useEffect(() => {
+        if (!active) return;
+        const header = document.querySelector<HTMLElement>("[data-site-header]");
+        if (!header) return;
+        const measure = () => setOffset(header.getBoundingClientRect().height);
+        measure();
+        const observer = new ResizeObserver(measure);
+        observer.observe(header);
+        return () => observer.disconnect();
+    }, [active]);
+    return offset;
+}
+
 export default function DocumentUpdateBanner({ documentId, latestVersionId }: {
     documentId: string;
     latestVersionId: string;
 }) {
     const [updated, setUpdated] = useState(false);
+    const top = useHeaderOffset(updated);
     useEffect(() => {
         let active = true;
-        const timer = window.setTimeout(() => {
+        const stop = afterHumanVisit(() => {
             void fetch(`/api/documents/${encodeURIComponent(documentId)}/refresh`, {
                 method: "POST", cache: "no-store",
             }).then(async response => {
@@ -26,10 +77,10 @@ export default function DocumentUpdateBanner({ documentId, latestVersionId }: {
             }).catch(() => {
                 // Source outages must not interrupt reading the archived copy.
             });
-        }, SOURCE_CHECK_DELAY_MS);
+        });
         return () => {
             active = false;
-            window.clearTimeout(timer);
+            stop();
         };
     }, [documentId, latestVersionId]);
 
@@ -41,7 +92,7 @@ export default function DocumentUpdateBanner({ documentId, latestVersionId }: {
     }
 
     return updated ? (
-        <div className={styles.banner} role="status">
+        <div className={styles.banner} role="status" style={{ top }}>
             This document has been updated.{" "}
             <button type="button" onClick={reload}>
                 Reload

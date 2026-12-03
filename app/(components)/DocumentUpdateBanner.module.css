@@ -1,4 +1,10 @@
 .banner {
+  /* Pinned under the site header (its height is set inline), so a reader far
+     down the page still sees it. Below the header's own layer of 50. */
+  position: sticky;
+  z-index: 40;
+  top: 0;
+  border-bottom: 1px solid rgba(0, 45, 114, 0.12);
   padding: 0.75rem max(6vw, 1.5rem);
   background: #e9ebee;
   color: #59616c;

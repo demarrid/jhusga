@@ -50,10 +50,12 @@ they do not identify clients. One parameterized SQL statement atomically records
 a batch receipt and increments all its counters. Duplicate batch retries do not
 increment again. Parallel instances add atomically rather than overwriting.
 
-Each instance accumulates counters, flushing after a response, at 100 operations,
-every 60 seconds in active processes, and on clean local exit. Serverless
-instances cannot reliably sleep until a future flush: low-traffic invocations
-may each need one write. This is not one write per database query. Proxy and
+Each instance accumulates counters and writes them at most once a minute: after
+a response when a minute has passed since its last write, at 100 operations,
+every 60 seconds in active processes, and on clean local exit. Flushing after
+every response made each request a billed database operation of its own, a
+large share of the total. Counts made since an instance's last write are lost
+if it shuts down first, so the totals undercount slightly. Proxy and
 application runtimes may flush separately.
 
 Pending failures are retained for up to 10 minutes while the process survives.

@@ -13,7 +13,8 @@ import { DocumentPageBody, documentMetadata } from "./document-page";
  * lifetime only bounds how stale it can get after CLI changes; at an hour,
  * crawlers walking the archive rendered nearly every page they reached.
  *
- * `?version=` and `?diff=` URLs are rewritten to ./version by proxy.ts.
+ * `?version=` and `?diff=` URLs are rewritten to ./version/[versionId]/[mode]
+ * by proxy.ts, which is cached the same way.
  * Reading searchParams here would make every visit render on request again.
  *
  * The segment is a UUID or a slug (lib/slugs.ts). A document with a slug lives

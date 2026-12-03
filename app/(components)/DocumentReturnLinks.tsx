@@ -21,7 +21,9 @@ function useReturnTo(): string | null {
 
 function BackLink({ className, returnTo }: { className?: string; returnTo: string | null }) {
     return (
-        <Link className={className} href={returnTo ?? "/documents"}>
+        // Not prefetched: it is on every document page, in view on arrival, and
+        // the listing renders on request, so each visit cost a server render.
+        <Link className={className} href={returnTo ?? "/documents"} prefetch={false}>
             {returnTo ? "← Back to search" : "← All documents"}
         </Link>
     );

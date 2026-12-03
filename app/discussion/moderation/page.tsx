@@ -163,7 +163,7 @@ export default async function ModerationLog() {
                 </ul>
             )}
             </section>
-            <Link className={styles.backLink} href="/discussion">← Back to the discussion</Link>
+            <Link className={styles.backLink} href="/discussion" prefetch={false}>← Back to the discussion</Link>
           </div>
         </main>
     );
