@@ -48,7 +48,12 @@ function useHeaderOffset(active: boolean): number {
         if (!active) return;
         const header = document.querySelector<HTMLElement>("[data-site-header]");
         if (!header) return;
-        const measure = () => setOffset(header.getBoundingClientRect().height);
+        // The header's height is fractional (104.2px, say), and the two sticky
+        // boxes round it to device pixels apart, which can leave a hairline of
+        // page showing between them. Tucking the notice a pixel under the
+        // header's bottom edge, which is drawn above it, closes that at any
+        // width or zoom.
+        const measure = () => setOffset(Math.max(0, Math.floor(header.getBoundingClientRect().height) - 1));
         measure();
         const observer = new ResizeObserver(measure);
         observer.observe(header);
