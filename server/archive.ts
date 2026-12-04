@@ -3,6 +3,7 @@
 import { SESSION_NUMBER } from "@/config/sga";
 import { collapseUnchanged, diffLines } from "@/lib/diff";
 import { listedDate } from "@/lib/dates";
+import { newestEditionFirst } from "@/lib/edition-order";
 import {
     COMPARABLE_KINDS,
     isComparableKind,
@@ -117,10 +118,9 @@ export async function getLineage(lineageKey: string): Promise<Lineage> {
     const documents = await prisma.document.findMany({
         where: { lineageKey, kind: { in: COMPARABLE_KINDS } },
         select: lineageSelect,
-        orderBy: [{ sessionNumber: "desc" }, { datedAt: "desc" }],
     });
 
-    return { lineageKey, members: documents.map(toMember) };
+    return { lineageKey, members: newestEditionFirst(documents.map(toMember)) };
 }
 
 /**
@@ -230,7 +230,6 @@ export async function getComparisonOptions(
                 id: { not: documentId },
             },
             select: lineageSelect,
-            orderBy: [{ sessionNumber: "desc" }, { datedAt: "desc" }],
         })
         : [];
 
@@ -244,7 +243,7 @@ export async function getComparisonOptions(
             lineageKey: document.lineageKey,
         },
         comparable,
-        otherSessions: siblings.map(toMember),
+        otherSessions: newestEditionFirst(siblings.map(toMember)),
         revisions: document.revisions,
     };
 }

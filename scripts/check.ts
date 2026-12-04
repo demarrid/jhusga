@@ -103,6 +103,7 @@ const SUITES = [
     "sync-batching",
     "sync-run",
     "version-route",
+    "edition-order",
     "crawl-policy",
     "titles",
     "slugs",

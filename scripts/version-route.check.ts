@@ -13,13 +13,18 @@ assert.equal(versionRoutePath("bylaws", "a/b", null), "/documents/bylaws/version
 assert.deepEqual(parseVersionRoute("v1", "read"), { version: "v1", comparing: false });
 assert.deepEqual(parseVersionRoute(DEFAULT_VERSION, "history"), { version: undefined, comparing: true });
 assert.equal(parseVersionRoute("v1", "anything"), null);
+// Next passes the segment still encoded; saved version IDs carry colons.
+const saved = "d6a48455-9840-4b0b-83e1-82b7da02152d:2026-11-17T23:46:11.727Z";
+assert.deepEqual(parseVersionRoute(encodeURIComponent(saved), "read"), { version: saved, comparing: false });
+assert.deepEqual(parseVersionRoute(saved, "read"), { version: saved, comparing: false }, "a raw segment reads the same");
+assert.equal(parseVersionRoute("%E0%A4%A", "read"), null, "a malformed segment is not found");
 
 // A non-canonical address redirects with the same choice.
 assert.equal(versionQuery({ version: "v1", comparing: true }), "version=v1&diff=1");
 assert.equal(versionQuery({ comparing: false }), "");
 for (const [version, diff] of [["v1", null], [null, "1"], ["latest", "1"]] as const) {
     const [, , , , segment, mode] = versionRoutePath("x", version, diff).split("/");
-    const view = parseVersionRoute(decodeURIComponent(segment!), mode!)!;
+    const view = parseVersionRoute(segment!, mode!)!;
     assert.equal(versionRoutePath("x", view.version ?? null, view.comparing ? "1" : null), versionRoutePath("x", version, diff), "round trip");
 }
 

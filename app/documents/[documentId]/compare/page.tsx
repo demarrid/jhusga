@@ -15,6 +15,7 @@ import { documentDateText } from "@/lib/dates";
 import { documentKindLabel } from "@/lib/kinds";
 import { pageMetadata } from "@/lib/seo";
 import { documentEdition } from "@/lib/titles";
+import { editionTime } from "@/lib/edition-order";
 import { documentPath } from "@/lib/document-path";
 import { resolveDocumentAddress } from "@/server/documents";
 
@@ -215,12 +216,14 @@ function versionLabel(member: Pick<LineageMember, "id" | "title" | "datedAt" | "
     return when ?? session ?? member.title;
 }
 
+// The same date the editions are listed by (lib/edition-order.ts).
 function versionTime(member: {
     datedAt: Date | null;
     sessionNumber: number | null;
     title: string;
 }): number {
-    if (member.datedAt) return member.datedAt.getTime();
+    const time = editionTime(member);
+    if (time !== null) return time;
     if (member.sessionNumber !== null) return member.sessionNumber * 1e12;
     return 0;
 }

@@ -18,9 +18,22 @@ export function versionRoutePath(documentSegment: string, version: string | null
     return `/documents/${documentSegment}/version/${encodeURIComponent(version || DEFAULT_VERSION)}/${diff === "1" ? "history" : "read"}`;
 }
 
-/** What a rewritten path asks for; null for a path proxy.ts never produces. */
-export function parseVersionRoute(versionId: string, mode: string): VersionView | null {
+/**
+ * What a rewritten path asks for; null for a path proxy.ts never produces.
+ *
+ * `segment` is the `[versionId]` param as Next gives it: still
+ * percent-encoded, so a saved version's `revision:2026-11-17T23:46:11.727Z`
+ * arrives with each colon as `%3A`. Decoding an ID that arrived raw changes
+ * nothing, since a version ID never contains `%`.
+ */
+export function parseVersionRoute(segment: string, mode: string): VersionView | null {
     if (mode !== "read" && mode !== "history") return null;
+    let versionId: string;
+    try {
+        versionId = decodeURIComponent(segment);
+    } catch {
+        return null;
+    }
     return { version: versionId === DEFAULT_VERSION ? undefined : versionId, comparing: mode === "history" };
 }
 
