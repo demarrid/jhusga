@@ -14,6 +14,7 @@ import { getPassedLegislationIds } from "@/server/activity";
 import DocumentDiff from "@/app/(components)/DocumentDiff";
 import { collapseUnchanged, diffLines } from "@/lib/diff";
 import DocumentViewer from "@/app/(components)/DocumentViewer";
+import CopyLinkButton from "@/app/(components)/CopyLinkButton";
 import DoubleStickyHolder from "@/app/(components)/DoubleStickyHolder";
 import RelatedDocuments from "@/app/(components)/RelatedDocuments";
 import { sessionOrdinal } from "@/config/session";
@@ -140,7 +141,10 @@ export async function DocumentPageBody({ documentId, version, comparing = false 
           <DocumentUpdateBanner key={documentId + view.latest.id} documentId={documentId} latestVersionId={view.latest.id} />
           <header className={styles.masthead}>
             <DocumentBackLink className={styles.backLink} />
-            <h1>{document.title}</h1>
+            <div className={styles.titleLine}>
+                <h1>{document.title}</h1>
+                <CopyLinkButton className={styles.titleCopy} />
+            </div>
 
             <p className={styles.metadata}>
                 {[
