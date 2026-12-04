@@ -77,6 +77,9 @@ export default function DocumentResults({
     chipPeople: string[];
 }) {
     const chipped = new Set(chipPeople);
+    // A name chip starts a new search for that person, but in the same scope:
+    // a reader browsing past sessions should not be dropped back into this one.
+    const chipScope = new URLSearchParams(search).get("archive") === "1" ? "&archive=1" : "";
     const { pending, apply } = useDocumentQuery();
     const [loaded, setLoaded] = useState<Loaded>({
         documents: initial.documents,
@@ -197,6 +200,7 @@ export default function DocumentResults({
                                 index={index + 1}
                                 sort={sort}
                                 chipped={chipped}
+                                chipScope={chipScope}
                             />
                         ))}
                     </ul>
@@ -233,11 +237,14 @@ function DocumentCard({
     index,
     sort,
     chipped,
+    chipScope,
 }: {
     document: DocumentListing;
     index: number;
     sort: DocumentSort;
     chipped: ReadonlySet<string>;
+    /** Appended to a name chip's link: "&archive=1" when browsing past sessions. */
+    chipScope: string;
 }) {
     // One person chip lists every capacity in which that person appears.
     const byPerson = new Map<string, { name: string; roles: string[] }>();
@@ -310,7 +317,7 @@ function DocumentCard({
                             .map(([id, entry]) => (
                                 <Link
                                     key={id}
-                                    href={`/documents?mode=find&person=${id}`}
+                                    href={`/documents?mode=find&person=${id}${chipScope}`}
                                     prefetch={false}
                                     className={entry.roles.every((role) => role === "mentioned")
                                         ? `${styles.contributorChip} ${styles.contributorChipMention}`

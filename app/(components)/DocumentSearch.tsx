@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import Checkbox from "@/app/(components)/Checkbox";
 import { useDocumentQuery } from "@/app/(components)/DocumentQuery";
@@ -59,6 +59,26 @@ export default function DocumentSearch({
         };
     }, []);
 
+    // The form outlives a navigation: a name chip or the header's Documents
+    // link changes the URL without remounting it, and an uncontrolled box
+    // would keep showing a search that no longer filters anything. So the
+    // box takes the URL's query whenever that changes, unless the reader is
+    // typing in it, where the URL is catching up with the box, not the reverse.
+    useEffect(() => {
+        const input = queryInput.current;
+        if (!input || input === document.activeElement) return;
+        if (typingTimer.current) clearTimeout(typingTimer.current);
+        input.value = query ?? "";
+    }, [query]);
+
+    // Ticks at once when clicked, and follows the URL when a link changes it.
+    const [archiveChecked, setArchiveChecked] = useState(archive);
+    const [urlArchive, setUrlArchive] = useState(archive);
+    if (archive !== urlArchive) {
+        setUrlArchive(archive);
+        setArchiveChecked(archive);
+    }
+
     function applyQuery(value: string) {
         if (typingTimer.current) clearTimeout(typingTimer.current);
         typingTimer.current = setTimeout(() => apply({ q: value }), TYPING_SETTLE_MS);
@@ -114,8 +134,11 @@ export default function DocumentSearch({
                     <Checkbox
                         name="archive"
                         value="1"
-                        defaultChecked={archive}
-                        onChange={(checked) => apply({ archive: checked ? "1" : "" })}
+                        checked={archiveChecked}
+                        onChange={(checked) => {
+                            setArchiveChecked(checked);
+                            apply({ archive: checked ? "1" : "" });
+                        }}
                     >
                         Include past sessions
                     </Checkbox>
