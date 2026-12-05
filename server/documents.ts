@@ -50,6 +50,7 @@ import {
     demoRoles,
 } from "@/lib/demo-data";
 import type { Prisma } from "@prisma/client";
+import { copyFormatLabel } from "@/lib/duplicates";
 
 /** One row in the document listing. */
 export type DocumentListing = {
@@ -102,8 +103,13 @@ export type DocumentListing = {
  */
 export type SessionFilter = number | "all";
 
+/**
+ * Also the one place listings, filter counts and the people and office
+ * filters leave out filed copies of a document shown elsewhere (`duplicateOfId`;
+ * see lib/duplicates.ts), so "how many resolutions" counts each resolution once.
+ */
 function sessionWhere(session: SessionFilter = SESSION_NUMBER) {
-    return session === "all" ? {} : { sessionNumber: session };
+    return session === "all" ? { duplicateOfId: null } : { sessionNumber: session, duplicateOfId: null };
 }
 
 /** One value, or several chosen together; see lib/document-filters. */
@@ -383,7 +389,7 @@ export async function getPeopleInUse(
 
 const cachedPeopleInUse = unstable_cache(
     loadPeopleInUse,
-    ["getPeopleInUse-v3"],
+    ["getPeopleInUse-v4"],
     { tags: [ARCHIVE_CACHE_TAG], revalidate: ARCHIVE_CACHE_SECONDS },
 );
 
@@ -405,6 +411,7 @@ async function loadPeopleInUse(
     const ids = [...documents]
         .filter(([, held]) => held.size >= PERSON_FILTER_MIN_DOCUMENTS)
         .map(([id]) => id);
+    if (!ids.length) return [];
 
     const people = await prisma.hopkinsAffiliate.findMany({
         where: { id: { in: ids } },
@@ -478,7 +485,7 @@ export async function getOfficesInUse(
 
 const cachedOfficesInUse = unstable_cache(
     loadOfficesInUse,
-    ["getOfficesInUse-v1"],
+    ["getOfficesInUse-v2"],
     { tags: [ARCHIVE_CACHE_TAG], revalidate: ARCHIVE_CACHE_SECONDS },
 );
 
@@ -522,7 +529,7 @@ export async function getContributorRolesInUse(
 
 const cachedContributorRolesInUse = unstable_cache(
     loadContributorRolesInUse,
-    ["getContributorRolesInUse-v1"],
+    ["getContributorRolesInUse-v2"],
     { tags: [ARCHIVE_CACHE_TAG], revalidate: ARCHIVE_CACHE_SECONDS },
 );
 
@@ -633,6 +640,11 @@ export type DocumentDetail = {
     isCurrentSession: boolean;
     lineageKey: string;
     legislationEdition?: { role: "draft" | "final"; counterpartId: string; counterpartSlug: string | null; passedOn: string } | null;
+    /**
+     * Other files holding this same document, folded into it (lib/duplicates.ts):
+     * where each was filed, and its source when that may be shown.
+     */
+    filedCopies?: { id: string; format: string; folderPath: string; sourceHref: string | null }[];
     driveCreatedTime: Date | null;
     driveModifiedTime: Date | null;
     /** The date the document itself states, in its body or in its title. */
@@ -748,7 +760,8 @@ const SEAL_SEARCH_CHARACTERS = 600;
 const cachedDocument = (documentId: string) => unstable_cache(
     loadDocument,
     // v5: images carry `seal`. v6: documents carry `slug`. v7: document tags.
-    ["document-detail-v7"],
+    // v8: `filedCopies`.
+    ["document-detail-v8"],
     { tags: documentCacheTags(documentId), revalidate: DOCUMENT_CACHE_SECONDS },
 );
 
@@ -814,6 +827,13 @@ export async function loadDocument(
             heldRevisionId: true,
             anyoneCanEdit: true,
             redactedSource: { select: { status: true } },
+            duplicates: {
+                select: {
+                    id: true, driveFileId: true, source: true, content: true, discoveredVia: true,
+                    mimeType: true, folderPath: true, redactedSource: { select: { status: true } },
+                },
+                orderBy: { driveFileId: "asc" },
+            },
             documentAnnotations: {
                 where: { orphanedAt: null },
                 select: { id: true, startOffset: true, endOffset: true },
@@ -1050,6 +1070,13 @@ export async function loadDocument(
         isCurrentSession: document.sessionNumber === SESSION_NUMBER,
         lineageKey: document.lineageKey,
         legislationEdition,
+        filedCopies: document.duplicates.map(copy => ({
+            id: copy.id,
+            format: copyFormatLabel(copy.mimeType),
+            folderPath: copy.folderPath,
+            // A copy's original holds the same personal details as this one's.
+            sourceHref: sourceAccess({ ...copy, redactedSourceStatus: copy.redactedSource?.status ?? null }).href,
+        })),
         driveCreatedTime: document.driveCreatedTime,
         driveModifiedTime: document.driveModifiedTime,
         datedAt: document.datedAt,
@@ -1094,7 +1121,7 @@ export async function getDocumentKindsInUse(
 
 const cachedDocumentKindsInUse = unstable_cache(
     loadDocumentKindsInUse,
-    ["getDocumentKindsInUse-v2"],
+    ["getDocumentKindsInUse-v3"],
     { tags: [ARCHIVE_CACHE_TAG], revalidate: ARCHIVE_CACHE_SECONDS },
 );
 
@@ -1158,25 +1185,34 @@ async function loadAliasTarget(alias: DocumentAlias): Promise<DocumentAddress | 
     return current ? { id: current.id, slug: current.slug } : null;
 }
 
+/** A filed copy's address is the kept document's; see lib/duplicates.ts. */
+const addressSelect = { id: true, slug: true, duplicateOf: { select: { id: true, slug: true } } } satisfies Prisma.DocumentSelect;
+
+function keptAddress(document: Prisma.DocumentGetPayload<{ select: typeof addressSelect }> | null | undefined): DocumentAddress | null {
+    if (!document) return null;
+    return document.duplicateOf ?? { id: document.id, slug: document.slug };
+}
+
 async function loadDocumentAddress(segment: string): Promise<DocumentAddress | null> {
     if (isDocumentAlias(segment)) return loadAliasTarget(segment);
     if (isDocumentUuid(segment)) {
-        const document = await prisma.document.findUnique({ where: { id: segment.toLowerCase() }, select: { id: true, slug: true } });
-        if (document) return document;
+        const document = await prisma.document.findUnique({ where: { id: segment.toLowerCase() }, select: addressSelect });
+        if (document) return keptAddress(document);
     }
     // A current slug or one a later title replaced; either way, the document.
     const claim = await prisma.documentSlug.findUnique({
         where: { slug: segment.toLowerCase() },
-        select: { document: { select: { id: true, slug: true } } },
+        select: { document: { select: addressSelect } },
     });
-    return claim?.document ?? null;
+    return keptAddress(claim?.document);
 }
 
 const cachedDocumentAddress = unstable_cache(
     loadDocumentAddress,
-    // v4: document pages' tag. Keyed by address, not document, so a sync run
-    // expiring every document page is what moves a slug or an alias.
-    ["document-address-v4"],
+    // v5: a filed copy resolves to the copy kept. Keyed by address, not
+    // document, so a sync run expiring every document page is what moves a
+    // slug, an alias or a copy.
+    ["document-address-v5"],
     { tags: [DOCUMENT_PAGES_TAG], revalidate: DOCUMENT_CACHE_SECONDS },
 );
 

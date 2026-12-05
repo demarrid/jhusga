@@ -75,6 +75,7 @@ const SUITES = [
     "drive-revisions",
     "drive-connect",
     "editions",
+    "duplicates",
     "editors",
     "links",
     "identity",

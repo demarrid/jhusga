@@ -154,6 +154,17 @@ model Document {
     // same vandalism instead of queueing it again.
     rejectedContentHash String @default("")
 
+    // Set when this row is another copy of a document the archive already
+    // shows: the PDF export of a bill filed beside its Word original, or the
+    // same file in two archive trees. The copy is kept, because Drive would
+    // only send it again and its folder is provenance, but it is left out of
+    // listings, counts and search, and its address redirects to the copy
+    // kept. Reviewed pairs live in config/document-duplicates.ts; see
+    // lib/duplicates.ts.
+    duplicateOfId String?
+    duplicateOf   Document?  @relation("DuplicateOf", fields: [duplicateOfId], references: [id], onDelete: SetNull)
+    duplicates    Document[] @relation("DuplicateOf")
+
     createdAt DateTime @default(now())
     updatedAt DateTime @updatedAt
 
@@ -184,6 +195,7 @@ model Document {
     @@index([driveOwnerEmail])
     @@index([meetingKey])
     @@index([reviewState])
+    @@index([duplicateOfId])
 }
 
 // Every address a document has answered at: its current slug and each one a

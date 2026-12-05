@@ -48,6 +48,8 @@ import {
 } from "@/lib/sharepoint";
 import { PREFERRED_VOTING_RECORD_FILE } from "@/lib/bill-votes";
 import { LEGISLATION_EDITIONS } from "@/config/legislation-editions";
+import { DOCUMENT_DUPLICATES } from "@/config/document-duplicates";
+import { duplicateTargets } from "@/lib/duplicates";
 import { SECONDARY_KINDS, classifyDocument, isDocumentKind } from "@/lib/kinds";
 import { lineageKeyFor } from "@/lib/lineage";
 import { deriveDescription } from "@/lib/markdown";
@@ -458,6 +460,34 @@ export async function recordSessions(): Promise<number> {
 }
 
 /**
+ * Mark the reviewed copies in config/document-duplicates.ts, and unmark any
+ * copy no longer listed. Idempotent and cheap, so every sync runs it: a copy
+ * Drive sends again, or one imported after the list was written, is caught
+ * on the next run. A group whose kept file is not in the database leaves its
+ * copies showing, rather than redirecting them nowhere.
+ */
+export async function recordDuplicates(): Promise<number> {
+    const targets = duplicateTargets(DOCUMENT_DUPLICATES);
+    const fileIds = [...new Set([...targets.keys(), ...targets.values()])];
+    const rows = await prisma.document.findMany({
+        where: { OR: [{ driveFileId: { in: fileIds } }, { NOT: { duplicateOfId: null } }] },
+        select: { id: true, driveFileId: true, duplicateOfId: true },
+    });
+    const idFor = new Map(rows.map(row => [row.driveFileId, row.id]));
+
+    let changed = 0;
+    for (const row of rows) {
+        const keepFileId = targets.get(row.driveFileId);
+        const wanted = keepFileId ? idFor.get(keepFileId) ?? null : null;
+        if (keepFileId && !wanted) console.warn(`duplicates: kept file ${keepFileId} for ${row.driveFileId} is not in the database`);
+        if (row.duplicateOfId === wanted) continue;
+        await prisma.document.update({ where: { id: row.id }, data: { duplicateOfId: wanted } });
+        changed += 1;
+    }
+    return changed;
+}
+
+/**
  * Rebuild the cross-document link graph.
  *
  * Wholesale, because resolution is not stable per document: an agenda linking
@@ -465,12 +495,24 @@ export async function recordSessions(): Promise<number> {
  */
 export async function rebuildReferences(): Promise<number> {
     const [documents, slugs] = await Promise.all([
-        prisma.document.findMany({ select: { id: true, driveFileId: true, content: true } }),
+        prisma.document.findMany({ select: { id: true, driveFileId: true, content: true, duplicateOfId: true } }),
         // A link typed as jhusga.org/documents/<slug>, current or retired.
         prisma.documentSlug.findMany({ select: { slug: true, documentId: true } }),
     ]);
 
-    const edges = resolveReferences(documents, new Map(slugs.map(row => [row.slug, row.documentId])));
+    // A link to a filed copy counts for the copy kept, and a copy's own links
+    // repeat the kept text's, so they are not counted twice.
+    const keptFor = new Map(documents.flatMap(document => document.duplicateOfId ? [[document.id, document.duplicateOfId] as const] : []));
+    const seen = new Set<string>();
+    const edges = resolveReferences(documents, new Map(slugs.map(row => [row.slug, row.documentId])))
+        .filter(edge => !keptFor.has(edge.fromDocumentId))
+        .map(edge => ({ ...edge, toDocumentId: keptFor.get(edge.toDocumentId) ?? edge.toDocumentId }))
+        .filter(edge => {
+            const key = `${edge.fromDocumentId}|${edge.toDocumentId}`;
+            if (edge.fromDocumentId === edge.toDocumentId || seen.has(key)) return false;
+            seen.add(key);
+            return true;
+        });
 
     await prisma.$transaction([
         prisma.documentReference.deleteMany({}),

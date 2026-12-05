@@ -353,6 +353,7 @@ async function rosterPassages(
     const rows = await prisma.document.findMany({
         where: {
             NOT: { content: "" },
+            duplicateOfId: null,
             ...(scope === "all" ? {} : { sessionNumber: SESSION_NUMBER }),
             OR: [
                 { kind: "directory" },
@@ -486,6 +487,8 @@ async function rankedPassages(
         JOIN "Document" d ON d."id" = p."documentId"
         CROSS JOIN to_tsquery('english', ${tsQueryFor(terms)}) AS q(query)
         WHERE to_tsvector('english', p."heading" || ' ' || p."content") @@ q.query
+            -- A filed copy would only repeat the kept text's passages.
+            AND d."duplicateOfId" IS NULL
             ${sessionClause}
             ${documentClause}
         ORDER BY rank DESC
@@ -520,6 +523,7 @@ async function datedDocuments(scope: SearchScope): Promise<DatedDocument[]> {
     const rows = await prisma.document.findMany({
         where: {
             NOT: { content: "" },
+            duplicateOfId: null,
             ...(scope === "all" ? {} : { sessionNumber: SESSION_NUMBER }),
         },
         select: {

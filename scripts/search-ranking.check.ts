@@ -12,7 +12,8 @@ async function main() {
             CREATE TABLE "Document" (
                 "id" text PRIMARY KEY, "title" text, "displayTitle" text DEFAULT '',
                 "kind" text, "sessionNumber" int, "contentHash" text DEFAULT 'fixture',
-                "datedAt" timestamptz, "driveCreatedTime" timestamptz, "driveModifiedTime" timestamptz
+                "datedAt" timestamptz, "driveCreatedTime" timestamptz, "driveModifiedTime" timestamptz,
+                "duplicateOfId" text
             );
             CREATE TABLE "DocumentPassage" (
                 "id" text PRIMARY KEY, "documentId" text, "heading" text DEFAULT '', "content" text

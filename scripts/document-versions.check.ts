@@ -73,7 +73,7 @@ async function main() {
         mimeType: "text/plain", driveOwnerName: null, driveLastEditorName: "Current editor",
         reviewState: "held", heldRevisionId: "held-snapshot", heldReason: "Changed text", anyoneCanEdit: false,
         documentAnnotations: [{ id: "current-annotation", startOffset: 0, endOffset: 9 }],
-        contributors: [], referencesOut: [], referencesIn: [], _count: { revisions: 4 },
+        contributors: [], referencesOut: [], referencesIn: [], duplicates: [], _count: { revisions: 4 },
         summary: { content: "Summary of current text", status: "fresh", model: "fixture", generatedAt: dated, citations: [] },
     };
     const rows = [

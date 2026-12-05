@@ -97,6 +97,8 @@ async function loadPassage(now: Date) {
             meetingRole: "minutes",
             kind: { startsWith: "minutes." },
             reviewState: { in: ["published", "held"] },
+            // One card per document, not one per filed copy (lib/duplicates.ts).
+            duplicateOfId: null,
         },
         select: {
             id: true,
@@ -162,7 +164,7 @@ async function loadPassage(now: Date) {
     });
     const votingRecords = votingSources.map(source => ({session: source.sessionNumber, records: readBillVotingRecords(source.content)}));
     const legislation = await prisma.document.findMany({
-        where: {reviewState: {in: ["published", "held"]}, OR: [{kind: {startsWith: "bill."}}, {kind: "resolution"}]},
+        where: {reviewState: {in: ["published", "held"]}, duplicateOfId: null, OR: [{kind: {startsWith: "bill."}}, {kind: "resolution"}]},
         select: {id: true, slug: true, driveFileId: true, title: true, displayTitle: true, kind: true,
             content: true, datedAt: true, sessionNumber: true, summary: {select: {content: true, status: true}}},
     });

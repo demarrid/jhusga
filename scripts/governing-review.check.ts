@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { billVersionAtPassage, reviewGoverningChanges, reviewFingerprint } from "../lib/governing-review";
+import { peopleFingerprint } from "../lib/people-extraction";
 type Held = Parameters<typeof reviewFingerprint>[0];
 type Source = Parameters<typeof reviewFingerprint>[1][number];
 const when = new Date("2026-10-20T12:00:00Z");
@@ -51,6 +52,11 @@ const mock = {
  reviewedAdministrator:{findMany:async()=>[]},
  documentPassage:{deleteMany:async()=>({count:0}),createMany:async()=>{indexed=true;return {count:1};}},
  documentAnnotation:{findMany:async()=>[]},
+ // Contributors are re-read from a saved extraction of the published text, so
+ // publishing never calls the AI.
+ documentPeopleExtraction:{findUnique:async()=>({documentId:document.id,people:[],
+  fingerprint:peopleFingerprint({title:document.title,kind:document.kind,content:document.content})}),
+  updateMany:async()=>({count:1})},
  $transaction:async (work:unknown)=>{
   if(Array.isArray(work))return Promise.all(work);
   if(race)sources[1]={...sources[1],content:sources[1].content.replace("Passed","Failed"),contentHash:"changed"};

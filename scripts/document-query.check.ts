@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { parseDocumentQuery, documentQueryHighlights } from '../lib/document-query';
+import { parseDocumentQuery, documentQueryHighlights, documentQueryTermPattern } from '../lib/document-query';
 import { documentQueryFilter } from '../lib/document-query-filter';
 import { documentSearchHref } from '../lib/document-navigation';
 import { documentFindRank } from '../lib/document-find';
@@ -12,6 +12,13 @@ assert.deepEqual(parseDocumentQuery('safety + training'), [[{ text: 'safety', ex
 assert.deepEqual(parseDocumentQuery('"OR" -"student fees"'), [[{ text: 'OR', excluded: false }, { text: 'student fees', excluded: true }]]);
 assert.deepEqual(parseDocumentQuery(' OR AND + '), []);
 assert.deepEqual(documentQueryHighlights('"public safety" OR policing -draft'), ['public safety', 'policing']);
+const highlightCount = (term: string, text: string) => [...text.matchAll(documentQueryTermPattern(term))].length;
+assert.equal(highlightCount('a', 'a agenda, also A.'), 2, 'highlights match whole words only');
+assert.equal(highlightCount('so', 'also so, reason'), 1);
+assert.equal(highlightCount('sually', 'usually'), 0, 'a fragment of a word is not highlighted');
+assert.equal(highlightCount('public safety', 'Public\n safety; publicsafety'), 1);
+assert.equal(highlightCount('100%', 'raised 100%.'), 1, 'a punctuation edge needs no word boundary');
+assert.equal(highlightCount('Seán', 'Senator Seán spoke'), 1);
 const filter = documentQueryFilter('"public safety" training OR -draft');
 assert.equal((filter.OR as unknown[]).length, 2);
 const first = filter.OR![0].AND as { OR: { content?: { contains: string } }[] }[];

@@ -21,7 +21,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     const [documents, posts, historyTopics] = await Promise.all([
         demoModeEnabled()
             ? getDocuments({ session: "all" })
-            : prisma.document.findMany({ select: { id: true, slug: true, driveModifiedTime: true } }),
+            // A filed copy redirects to the copy kept, so it is not a page of its own.
+            : prisma.document.findMany({ where: { duplicateOfId: null }, select: { id: true, slug: true, driveModifiedTime: true } }),
         demoModeEnabled()
             ? getPosts().then(posts => posts.filter(post => !post.hidden))
             : prisma.forumPost.findMany({

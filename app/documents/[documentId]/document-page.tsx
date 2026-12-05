@@ -2,7 +2,7 @@ import DocumentSearchHighlight from "@/app/(components)/DocumentSearchHighlight"
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { cache } from "react";
+import { cache, Fragment } from "react";
 
 import type { DocumentDetail } from "@/server/documents";
 import DocumentUpdateBanner from "@/app/(components)/DocumentUpdateBanner";
@@ -214,6 +214,27 @@ export async function DocumentPageBody({ documentId, version, comparing = false 
                         {" "}the Drive upload date is when this copy was added to the archive.{" "}
                         <Link href={documentPath({ id: document.legislationEdition.counterpartId, slug: document.legislationEdition.counterpartSlug })}>Earlier draft</Link>
                     </>}
+                </p>
+            )}
+
+            {/*
+              * Other files of this same document, folded into it so it is
+              * listed and counted once (lib/duplicates.ts). Their addresses
+              * redirect here; where each was filed is still the record.
+              */}
+            {document.filedCopies && document.filedCopies.length > 0 && (
+                <p className={styles.fileNote}>
+                    Also filed as{" "}
+                    {document.filedCopies.map((copy, index) => (
+                        <Fragment key={copy.id}>
+                            {index > 0 && (index === document.filedCopies!.length - 1 ? " and " : ", ")}
+                            {copy.sourceHref
+                                ? <a href={copy.sourceHref} target="_blank" rel="noreferrer">{copy.format}</a>
+                                : copy.format}
+                            {copy.folderPath && <> in {copy.folderPath.split("/").slice(-2).join("/")}</>}
+                        </Fragment>
+                    ))}
+                    . The same document, shown here once.
                 </p>
             )}
 
