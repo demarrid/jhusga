@@ -4,7 +4,25 @@
     {
       "name": "dev",
       "runtimeExecutable": "wsl",
-      "runtimeArgs": ["-d", "kali-linux", "--cd", "/home/thera/jhusga", "--", "npm", "run", "dev"],
+      "runtimeArgs": [
+        "-d",
+        "kali-linux",
+        "--cd",
+        "/home/thera/jhusga",
+        "--",
+        "npm",
+        "run",
+        "dev"
+      ],
+      "port": 3000
+    },
+    {
+      "name": "dev-mac",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "run",
+        "dev"
+      ],
       "port": 3000
     },
     {

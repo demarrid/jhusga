@@ -435,6 +435,9 @@ export async function summarizeStaleDocuments(
             // article's sidebar promising a summary nothing would ever write.
             ...(options.excludeIds?.length ? { id: { notIn: options.excludeIds } } : {}),
             ...(options.session === undefined ? {} : { sessionNumber: options.session }),
+            // A filed copy is never shown, so summarizing it spends a model
+            // call on a page nobody reaches (lib/duplicates.ts).
+            duplicateOfId: null,
             ...(options.force
                 ? {}
                 : {

@@ -36,6 +36,28 @@
   line-height: 1;
 }
 
+/* The document page's title carries a copy-link button at the end of its last
+   line, so the heading runs inline inside a block that holds its spacing. */
+.titleLine {
+  max-width: 65rem;
+  margin: 2.5rem 0 0;
+  font-family: var(--font-source-serif-4), Georgia, serif;
+  font-size: clamp(2.7rem, 5vw, 4.5rem);
+  line-height: 1;
+}
+
+.masthead .titleLine h1 {
+  display: inline;
+  max-width: none;
+  margin: 0;
+  font-size: inherit;
+}
+
+.titleCopy {
+  margin-left: 0.3em;
+  vertical-align: 0.12em;
+}
+
 .metadata {
   max-width: 65rem;
   margin: 1.5rem 0 0;
@@ -1201,7 +1223,8 @@
     margin-inline: 1.25rem;
   }
 
-  .masthead h1 {
+  .masthead h1,
+  .titleLine {
     font-size: clamp(2.3rem, 11vw, 3rem);
   }
 

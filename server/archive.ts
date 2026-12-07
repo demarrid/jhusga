@@ -38,6 +38,8 @@ export async function getSessions(): Promise<SessionSummary[]> {
     if (demoModeEnabled()) return demoSessions();
     const grouped = await prisma.document.groupBy({
         by: ["sessionNumber"],
+        // A filed copy of a document is not another document.
+        where: { duplicateOfId: null },
         _count: { sessionNumber: true },
     });
 
@@ -116,7 +118,7 @@ const lineageSelect = {
 export async function getLineage(lineageKey: string): Promise<Lineage> {
     if (demoModeEnabled()) return demoLineage(lineageKey);
     const documents = await prisma.document.findMany({
-        where: { lineageKey, kind: { in: COMPARABLE_KINDS } },
+        where: { lineageKey, kind: { in: COMPARABLE_KINDS }, duplicateOfId: null },
         select: lineageSelect,
     });
 
@@ -131,7 +133,7 @@ export async function getComparableLineages(): Promise<Lineage[]> {
     if (demoModeEnabled()) return demoComparableLineages();
     const grouped = await prisma.document.groupBy({
         by: ["lineageKey"],
-        where: { NOT: { lineageKey: "" }, kind: { in: COMPARABLE_KINDS } },
+        where: { NOT: { lineageKey: "" }, kind: { in: COMPARABLE_KINDS }, duplicateOfId: null },
         _count: { lineageKey: true },
         having: { lineageKey: { _count: { gt: 1 } } },
     });
@@ -141,7 +143,7 @@ export async function getComparableLineages(): Promise<Lineage[]> {
 
     // One query for all of them rather than one per lineage.
     const documents = await prisma.document.findMany({
-        where: { lineageKey: { in: keys }, kind: { in: COMPARABLE_KINDS } },
+        where: { lineageKey: { in: keys }, kind: { in: COMPARABLE_KINDS }, duplicateOfId: null },
         select: { ...lineageSelect, lineageKey: true },
         orderBy: [{ sessionNumber: "desc" }, { datedAt: "desc" }],
     });

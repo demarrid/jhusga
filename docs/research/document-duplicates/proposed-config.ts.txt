@@ -1,0 +1,15 @@
+    {
+        title: "Attendance Records (2019-2020)",
+        keep: "1xJNQxdvSb5lViEuo2I4koIWF-WInr4T7",
+        copies: ["18xIMrSGzAONE0Q0N6s-zvXWQCyeY6IeAs9epsC2WqVo"],
+    },
+    {
+        title: "Senate Meeting #23",
+        keep: "1hDejJvDclEK37Xooy2YzSQzyAaZ3XEoXXu1MSIio9jQ",
+        copies: ["1qRbDo3xGkLc2YdHyaNtdmN6mgy0NPvfe"],
+    },
+    {
+        title: "Senate Meeting #24",
+        keep: "19KKS9CHN1zQmszNJolQ48uJHiLYQrUnjdrnfw4MRcD8",
+        copies: ["1FK2GbKAo6M8SQyKpukGq-gXlLD9CLyVm"],
+    },

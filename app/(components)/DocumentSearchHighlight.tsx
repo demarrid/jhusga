@@ -2,7 +2,7 @@
 
 import { Suspense, useEffect, useRef, type ReactNode, type RefObject } from 'react';
 import { useSearchParams } from 'next/navigation';
-import { documentQueryHighlights } from '@/lib/document-query';
+import { documentQueryHighlights, documentQueryTermPattern } from '@/lib/document-query';
 
 /**
  * Paint ranges without changing the document DOM or its citation anchors.
@@ -36,8 +36,7 @@ function SearchHighlighter({ root }: { root: RefObject<HTMLDivElement | null> })
         }
         const ranges: Range[] = [];
         for (const term of terms) {
-            const pattern = term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '\\s+');
-            for (const match of text.matchAll(new RegExp(pattern, 'gi'))) {
+            for (const match of text.matchAll(documentQueryTermPattern(term))) {
                 const start = nodes.find(item => item.start <= match.index && item.end > match.index);
                 const endOffset = match.index + match[0].length;
                 const end = nodes.find(item => item.start < endOffset && item.end >= endOffset);

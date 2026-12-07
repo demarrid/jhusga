@@ -35,6 +35,7 @@ import {
     recordDates,
     recordArchiveSourceOwners,
     recordDriveAccounts,
+    recordDuplicates,
     recordKinds,
     recordMeetings,
     recordSessions,
@@ -380,6 +381,8 @@ const STEPS: Step[] = [
     // After titles: a slug is made from the name the site shows.
     { name: "slugs", label: "Giving documents their addresses", needsMs: 10_000, run: once(() => recordSlugs()) },
     { name: "kinds", label: "Classifying documents", needsMs: 10_000, run: once(() => recordKinds()) },
+    // Before references, so a link to a filed copy counts for the copy kept.
+    { name: "duplicates", label: "Folding duplicate copies", needsMs: 10_000, run: once(() => recordDuplicates()) },
     {
         // Revisit held governing edits after the full evidence corpus is present.
         name: "amendmentReview", label: "Reviewing held amendments", needsMs: 20_000,
