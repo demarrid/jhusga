@@ -60,7 +60,10 @@ export default function Footer() {
  
 
       <div className={styles.finePrint}>
-        <p>Student representation, legislation, and public records.</p>
+        <p>
+          Student representation, legislation, and public records.{" "}
+          <a href="https://fun.jhusga.org">Bored?</a>
+        </p>
         <ScrollTopLink href="/privacy">Privacy and metrics</ScrollTopLink>
       </div>
     </footer>
