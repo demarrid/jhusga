@@ -25,7 +25,12 @@ export default function SourceChip({
     className?: string;
 }) {
     const quote = truncateAtWord(citation.quote, 220);
-    const linkProps = { target: "_blank" as const, rel: "noopener noreferrer" };
+    // Not prefetched: the chip opens a new tab, which never uses this page's
+    // router cache, and a cited page can carry hundreds of chips. Each one in
+    // view prefetched on its own, so /about and /contact sent hundreds of
+    // requests a minute for the same few documents and tripped the firewall's
+    // document rate limit (December 2026).
+    const linkProps = { target: "_blank" as const, rel: "noopener noreferrer", prefetch: false as const };
 
     const tooltip = (
         <span className={styles.tooltip}>
