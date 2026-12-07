@@ -124,10 +124,15 @@ export default function RecentCarousel({ lanes }: { lanes: ActivityLane[] }) {
                 </div>
 
                 <div className={styles.slots}>
+                    {/* Not prefetched: the href changes on every cycle, and a
+                        Chrome session re-prefetched one card about every 60 ms,
+                        tripping the firewall's document rate limit (December
+                        2026). */}
                     {Array.from({ length: slots }, (_, slot) => (
                         <Link
                             className={styles.cardFace}
                             key={slot}
+                            prefetch={false}
                             href={slides[shownIndex]?.cards[slot]?.href ?? "#"}
                             aria-label={slides[shownIndex]?.cards[slot]?.title}
                             tabIndex={slides[shownIndex]?.cards[slot] ? 0 : -1}

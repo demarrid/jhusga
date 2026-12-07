@@ -85,7 +85,10 @@ export default async function Contact() {
               {directory.sources.map((source, index) => (
                 <span key={source.id}>
                   {index > 0 && (index === directory.sources.length - 1 ? " and " : ", ")}
-                  <Link href={`/documents/${source.id}`}>{source.title}</Link>
+                  {/* Not prefetched: each id redirects to its slug, and a Chrome
+                      session re-prefetched all three about every 130 ms,
+                      tripping the firewall's document rate limit (December 2026). */}
+                  <Link href={`/documents/${source.id}`} prefetch={false}>{source.title}</Link>
                 </span>
               ))}
               . Source icons beside email addresses open the document where the
