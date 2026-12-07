@@ -161,6 +161,28 @@ const TABLE_ROW = /^\s*\|/;
 /** `| :---- | ----- |`. Must contain dashes: a row of empty cells is data. */
 const TABLE_DELIMITER = /^\s*\|(?:\s*:?-+:?\s*\|)+\s*$/;
 
+const BARE_URL = /^(?:https?:\/\/[^\s<>"`*\]]+|www\.[^\s<>"`*\]]+\.[^\s<>"`*\]]+)/i;
+
+/**
+ * How long the bare link starting at `index` runs, or 0 when there is none.
+ * Sentence punctuation after it is not part of it, nor is a closing
+ * parenthesis it never opened: "(see https://a.org/b)." links "https://a.org/b".
+ */
+function bareUrlLength(text: string, index: number): number {
+    const match = BARE_URL.exec(text.slice(index, index + 4096));
+    if (!match) return 0;
+    let url = match[0];
+    for (;;) {
+        const trimmed = url.replace(/(?:\\?[.,;:!?'"”’])+$/, "").replace(/\\$/, "");
+        const opens = (trimmed.match(/\(/g) ?? []).length;
+        const closes = (trimmed.match(/\)/g) ?? []).length;
+        const next = trimmed.endsWith(")") && closes > opens ? trimmed.slice(0, -1) : trimmed;
+        if (next === url) break;
+        url = next;
+    }
+    return /^(?:https?:\/\/|www\.)[^/]*\w/i.test(url) ? url.length : 0;
+}
+
 /** `[text](url)`. Docs escapes parentheses inside a URL rather than dropping them. */
 const LINK = /^\[([^\]\n]*)\]\(((?:\\.|[^()\s])*)\)/;
 const SAFE_URL = /^(?:https?:|mailto:)/i;
@@ -1563,6 +1585,20 @@ function inlineRuns(
                 linkResumeAt = index + whole.length;
                 index += 1;
                 continue;
+            }
+        }
+
+        // A bare address, as a PDF or a plain-text export prints it. The words
+        // stay exactly as stored; only the run is made a link.
+        if (linkTextEnd === -1 && (character === "h" || character === "w" || character === "H" || character === "W")
+            && !/[\w/.@:-]/.test(text[index - 1] ?? "")) {
+            const length = bareUrlLength(text, index);
+            if (length > 0) {
+                flush();
+                const target = text.slice(index, index + length).replace(/\\([^0-9A-Za-z])/g, "$1");
+                href = /^www\./i.test(target) ? `https://${target}` : target;
+                linkTextEnd = index + length;
+                linkResumeAt = linkTextEnd;
             }
         }
 

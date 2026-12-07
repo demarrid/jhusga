@@ -52,6 +52,58 @@ check("empty PDF text layers remain empty", pdfItemsToText([[]]) === "");
 const brokenGlyphs = "Subject: Re: Follow up OIE Mee/ng. I’d like to put this on the record before I leave oﬃce: the mee/ng is when most cannot aXend. Vice Provost HewiX announced the changes, which cons/tute a paXern of /mely administra/on. Use and/or, w/ notes, and http://a.b/c/d.";
 check("PDF ligature glyphs are restored when the fault is present", repairPdfGlyphs(brokenGlyphs)
     === "Subject: Re: Follow up OIE Meeting. I’d like to put this on the record before I leave office: the meeting is when most cannot attend. Vice Provost Hewitt announced the changes, which constitute a pattern of timely administration. Use and/or, w/ notes, and http://a.b/c/d.", repairPdfGlyphs(brokenGlyphs));
+check("ff printed as c is restored when the fault is present",
+    repairPdfGlyphs("will ocicially open; an ocicial RSO; Internal Acairs; the cocoa stack")
+    === "will officially open; an official RSO; Internal Affairs; the cocoa stack");
+check("one ff-looking spelling alone is left alone", repairPdfGlyphs("the ocicial") === "the ocicial");
+
+// An Outlook email printout: faux-bold headers, a lettered quote list with a
+// hanging indent, a link wrapped mid-address, and a "N of M" page footer.
+const fauxBold = (x: number, y: number, label: string, rest: string): PdfTextItem[] => [
+    ...[0, 0.3, 0.3].map(dx => ({ ...pdfLine(x + dx, y, label), hasEOL: false })),
+    pdfLine(x + 0.5, y, `${label} ${rest}`),
+];
+const email = pdfItemsToText([[
+    { ...pdfLine(557, 28, "1 of 2"), hasEOL: false },
+    ...fauxBold(59, 700, "Subject:", "Missing details"),
+    ...fauxBold(59, 685.6, "To:", "editor@example.org"),
+    pdfLine(56, 654, "Good evening,"),
+    pdfLine(56, 622, "From the article:"),
+    pdfLine(71, 590, "d. Chair Kommineni asked about"),
+    pdfLine(88, 574, "a mobile app."),
+    pdfLine(71, 558, "n. Senator of the Month, as reported:"),
+    pdfLine(88, 542, "https://www.example.org/article/2026/10/sga-discusses-budget-and-", 466),
+    pdfLine(88, 526, "potential-caucus)."),
+    pdfLine(71, 510, "p. The bill"),
+], [
+    { ...pdfLine(557, 28, "2 of 2"), hasEOL: false },
+    pdfLine(88, 730, "intends to ensure membership."),
+    pdfLine(56, 698, "Best,"),
+]]);
+check("an email printout keeps its headers, paragraphs, lettered items and wrapped links", email === [
+    "Subject: Missing details",
+    "To: editor@example.org",
+    "",
+    "Good evening,",
+    "",
+    "From the article:",
+    "",
+    "    d. Chair Kommineni asked about a mobile app.",
+    "    n. Senator of the Month, as reported: https://www.example.org/article/2026/10/sga-discusses-budget-and-potential-caucus).",
+    "    p. The bill intends to ensure membership.",
+    "",
+    "Best,",
+].join("\n"), email);
+const emailBlocks = renderDocument(email, []);
+const emailList = emailBlocks.find(block => block.kind === "list");
+check("the printout's lettered items render as one list", emailList?.kind === "list" && emailList.items.length === 3);
+const linked = emailList?.kind === "list" ? emailList.items[1].runs.find(run => run.href) : undefined;
+check("a bare link in PDF text is clickable and stops before its closing punctuation",
+    linked?.href === "https://www.example.org/article/2026/10/sga-discusses-budget-and-potential-caucus", linked);
+check("a word wrapped after a link is not glued onto it", pdfItemsToText([[
+    pdfLine(72, 700, "Read it at https://jhusga.org", 466),
+    pdfLine(72, 684, "before Monday."),
+]]) === "Read it at https://jhusga.org\nbefore Monday.");
 check("slashes are left alone without the ligature fault", repairPdfGlyphs("Bring a pen and/or pencil; 9/12 meeting; MaX and Pri/ka.") === "Bring a pen and/or pencil; 9/12 meeting; MaX and Pri/ka.");
 
 /**
