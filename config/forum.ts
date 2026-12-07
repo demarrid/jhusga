@@ -76,7 +76,7 @@ export const BODY_MAX_CHARS = 8_000;
 export const BODY_MIN_CHARS = 10;
 
 /** How long a signed-in session lasts before the code has to be re-sent. */
-export const SESSION_DAYS = 30;
+export const SESSION_HOURS = 6;
 
 /** How long an emailed code is good for. */
 export const LOGIN_CODE_MINUTES = 15;

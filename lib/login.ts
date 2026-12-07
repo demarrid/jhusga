@@ -6,7 +6,7 @@ import {
     ALLOWED_EMAIL_DOMAINS,
     LOGIN_CODE_MAX_ATTEMPTS,
     LOGIN_CODE_MINUTES,
-    SESSION_DAYS,
+    SESSION_HOURS,
 } from "@/config/forum";
 import { prisma } from "@/lib/prisma";
 import { mailIsConfigured, sendMail } from "@/lib/resend";
@@ -219,7 +219,7 @@ export async function verifyLoginCode(
     await prisma.forumSession.create({
         data: {
             tokenHash: hashToken(token),
-            expiresAt: new Date(Date.now() + SESSION_DAYS * 24 * 60 * 60_000),
+            expiresAt: new Date(Date.now() + SESSION_HOURS * 60 * 60_000),
             role,
             hopkinsAffiliateId: office?.affiliateId ?? null,
         },
@@ -231,7 +231,7 @@ export async function verifyLoginCode(
         sameSite: "lax",
         secure: process.env.NODE_ENV === "production",
         path: "/",
-        maxAge: SESSION_DAYS * 24 * 60 * 60,
+        maxAge: SESSION_HOURS * 60 * 60,
     });
 
     return { ok: true, role, named: office?.label ?? null };
@@ -303,6 +303,7 @@ export async function currentViewer(): Promise<ForumViewer | null> {
         select: {
             id: true,
             role: true,
+            createdAt: true,
             expiresAt: true,
             hopkinsAffiliate: {
                 select: {
@@ -323,7 +324,13 @@ export async function currentViewer(): Promise<ForumViewer | null> {
 
     if (!session) return null;
 
-    if (session.expiresAt.getTime() < Date.now()) {
+    // Also measured from sign-in, so sessions issued under a longer limit
+    // lapse on the current one rather than on whatever they were given.
+    const lapsed =
+        session.expiresAt.getTime() < Date.now() ||
+        session.createdAt.getTime() + SESSION_HOURS * 60 * 60_000 < Date.now();
+
+    if (lapsed) {
         await prisma.forumSession.delete({ where: { id: session.id } }).catch(() => { });
         return null;
     }

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 
-import { ALLOWED_EMAIL_DOMAINS, SESSION_DAYS } from "@/config/forum";
+import { ALLOWED_EMAIL_DOMAINS, SESSION_HOURS } from "@/config/forum";
 import { pageMetadata } from "@/lib/seo";
 
 import DiscussionHeader from "../DiscussionHeader";
@@ -51,7 +51,7 @@ export default function Rules() {
                     one-time code. The address is checked against a one-way hash
                     and then dropped; what is stored is a session saying
                     somebody at Hopkins signed in, with no record of which
-                    address did. Sessions last {SESSION_DAYS} days and can be
+                    address did. Sessions last {SESSION_HOURS} hours and can be
                     ended at any time from the{" "}
                     <Link className={styles.inlineLink} href="/auth">
                         sign-in page
