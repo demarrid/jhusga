@@ -89,6 +89,24 @@ check("newly filled minutes automatically replace the previous weekly entry",
 check("full numeric date headings also work in rolling minutes",
     latestMinutesEntry({content: "# 10/08/2026\nNotes\n# 10/15/2026\nNotes",sessionNumber: 114}, weeklyNow)?.when.toISOString().startsWith("2026-10-15") === true);
 
+// HSS 114th: each meeting is a plain line with its date and scribe run on.
+const hssMeeting = (number: number, date: string, notes: string) => [
+    `Committee on Health, Safety, and Sustainability MEETING \\#${number} **${date} / Minutes By: Srika Popuri / Location: BLC**`,
+    "", "ATTENDANCE", "Tanisha, Srika", "AGENDA", "**Last Meeting Follow-up**", "NOTES", notes, "",
+].join("\n");
+const hss = {sessionNumber: 114, content: ["JHU Student Government",
+    hssMeeting(7, "15 NOVEMBER 2026", "* Food Culture Event planning"),
+    hssMeeting(8, "6 DECEMBER 2026", "* Sustainability Initiative\n  * Tabling dates in Levering?"),
+    hssMeeting(9, "13 DECEMBER 2026", ""),
+].join("\n")};
+const hssLatest = latestMinutesEntry(hss, new Date("2026-12-14T16:00:00Z"));
+check("meeting titles written as plain lines date a series file",
+    hssLatest?.when.toISOString().startsWith("2026-12-06") === true
+    && hssLatest.sectionId === `section-${hss.content.indexOf("Committee on Health, Safety, and Sustainability MEETING \\#8")}`,
+    hssLatest);
+check("a plain-line meeting with no notes yet is not recent",
+    latestMinutesEntry(hss, new Date("2026-12-07T16:00:00Z"))?.when.toISOString().startsWith("2026-12-06") === true);
+
 console.log("passage");
 
 const secondReading = `

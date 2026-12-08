@@ -20,7 +20,7 @@ import { toPlainText } from "@/lib/markdown";
 import { compareNamesBySurname, nameKey } from "@/lib/contributors";
 import { academicYearStart } from "@/config/session";
 import { meetingDate } from "@/lib/meetings";
-import { sectionAnchors } from "@/lib/outline";
+import { meetingBannerTitle, sectionAnchors } from "@/lib/outline";
 import { proseLine } from "@/lib/cite";
 import type { DirectoryMember } from "@/lib/directory";
 
@@ -409,11 +409,25 @@ export function latestMinutesEntry(input: {
     sessionNumber: number | null;
 }, now: Date): { when: Date; sectionId: string } | null {
     const anchors = sectionAnchors(input.content);
-    const entries: { when: Date; sectionId: string; start: number; end: number; named: boolean }[] = [];
+    const entries: { when: Date; sectionId: string; start: number; end: number; named: boolean; banner: boolean }[] = [];
     let offset = 0;
     for (const line of input.content.split("\n")) {
         const heading = /^\s*#{1,6}\s+(.+?)\s*$/.exec(line);
         const title = heading ? toPlainText(heading[1].replace(/\s+\{#[^}\n]+\}\s*$/, "")) : "";
+        // "Committee on ... MEETING #8 6 DECEMBER 2026 / Minutes By: ...":
+        // a series file whose meeting titles are plain lines, not headings.
+        const banner = heading ? null : meetingBannerTitle(toPlainText(line));
+        if (banner) {
+            const date = meetingDate(banner);
+            const sectionId = anchors.get(offset);
+            if (date && sectionId) {
+                if (entries.length) entries[entries.length - 1].end = offset;
+                entries.push({ when: new Date(`${date}T12:00:00Z`), sectionId,
+                    start: offset + line.length + 1, end: input.content.length, named: false, banner: true });
+            }
+            offset += line.length + 1;
+            continue;
+        }
         // These trailing sections are examples for the secretary, not records.
         if (/^(instructions?|templates?)(?:\s*:.*)?$/i.test(title)) {
             if (entries.length) entries[entries.length - 1].end = offset;
@@ -431,7 +445,7 @@ export function latestMinutesEntry(input: {
         if (date && sectionId) {
             if (entries.length) entries[entries.length - 1].end = offset;
             entries.push({ when: new Date(`${date}T12:00:00Z`), sectionId,
-                start: offset + line.length + 1, end: input.content.length, named });
+                start: offset + line.length + 1, end: input.content.length, named, banner: false });
         }
         offset += line.length + 1;
     }
@@ -444,7 +458,15 @@ export function latestMinutesEntry(input: {
         // still no minutes. Only the recorded discussion makes them eligible.
         const minutes = /^\s*(?:#{1,6}\s*)?(?:\*\*|__)?Minutes(?:\*\*|__)?[ \t]*:[ \t]*(?:\*\*|__)?[ \t]*/im.exec(body);
         if (entry.named && !minutes) return false;
-        const notes = minutes ? body.slice(minutes.index + minutes[0].length).split(/^\s*(?:\*\*|__)?Action items/im)[0] : body;
+        // A copied meeting block has its roll and agenda filled in before the
+        // meeting. Its notes are what show it happened.
+        if (entry.banner) {
+            const notes = /^\s*(?:\*\*|__)?(?:notes|minutes)(?:\*\*|__)?[ \t]*:?[ \t]*$/im.exec(body);
+            if (!notes) return false;
+            return body.slice(notes.index + notes[0].length).split("\n").some(line =>
+                toPlainText(line).replace(/^[-*+\d.)\s]+/, "").trim().length > 2);
+        }
+        const notes = minutes ?body.slice(minutes.index + minutes[0].length).split(/^\s*(?:\*\*|__)?Action items/im)[0] : body;
         return notes.split("\n").some(line => {
             const plain = toPlainText(line).replace(/^[-*+\d.)\s]+/, "").trim();
             return plain.length > 2 && !/^(?:\d+(?:st|nd|rd|th) Johns Hopkins|Committee on |\[|n\/?a$|none$)/i.test(plain);

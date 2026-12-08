@@ -354,6 +354,20 @@ check(
     flat(documentSections(series)),
 );
 
+const runOnSeries = [
+    "Committee on Health, Safety, and Sustainability MEETING \\#1 **8 SEPTEMBER 2026 / Minutes By: Tanisha Taneja / Location: Student Center**",
+    "**Last Meeting Follow-up**",
+    "Nothing to follow up.",
+    "Committee on Health, Safety, and Sustainability MEETING \\#2 **22 SEPTEMBER 2026 / Minutes By: Srika Popuri / Location: BLC**",
+    "**Last Meeting Follow-up**",
+    "The fair is booked.",
+].join("\n");
+check(
+    "a meeting title with its date and scribe on the same line is a section titled by meeting and date",
+    flat(documentSections(runOnSeries)).filter((line) => /MEETING #\d — \d+ SEPTEMBER 2026$/.test(line.trim())).length === 2,
+    flat(documentSections(runOnSeries)),
+);
+
 // The committee template: a dated banner and a room, the roll, then the
 // agenda and the minutes written into a copy of it, padded with empty `##`.
 const banner = ["# **10.11.2026**", "", "3:30 PM EDT | IA.114.06", "**BSC 201 \\- Barber Boardroom**", ""];

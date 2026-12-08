@@ -113,6 +113,21 @@ function isBanner(plain: string, meetingsAreSections: boolean): boolean {
     return !meetingsAreSections && isMeetingTitle(plain);
 }
 
+/**
+ * "Committee on Health, Safety, and Sustainability MEETING #8 6 DECEMBER 2026
+ * / Minutes By: Srika Popuri / Location: BLC": a series file's meeting title
+ * with its when-and-where run onto the same line. The title and the date are
+ * the section; who took the minutes and the room are not.
+ */
+export function meetingBannerTitle(plain: string): string | null {
+    const match = /^(.*?\bmeeting\s+#?\d+[a-z]?)\s+(.+)$/i.exec(plain);
+    if (!match || !isMeetingTitle(match[1]!)) return null;
+    const when = match[2]!.split(/\s+\/\s+|\s*\|\s*/)[0]!.replace(/^[\s:—–-]+/, "").trim();
+    if (!/\d/.test(when) || (!MONTH.test(when) && !/^\d{1,2}[./-]\d{1,2}(?:[./-]\d{2,4})?$/.test(when))) return null;
+    if (when.length > 40) return null;
+    return `${match[1]!.trim()} — ${when}`;
+}
+
 function isDatedMeetingHeading(plain: string): boolean {
     return /^\d{1,2}\/\d{1,2}(?:\/(?:\d{4}|\d{2}))?$/.test(plain)
         || /^meeting\s+#?\d+[a-z]?\s*[:—–-]/i.test(plain);
@@ -185,7 +200,7 @@ function holdsSeveralMeetings(lines: Line[]): boolean {
     let found = 0;
     for (const line of lines) {
         const text = clean(line.text.replace(/^\s*(?:>\s?)*(?:(?:\d{1,3}[.)]|[-*+])\s+)?#{0,6}\s*/, ""));
-        if ((isMeetingTitle(text) || isDatedMeetingHeading(text)) && ++found > 1) return true;
+        if ((isMeetingTitle(text) || isDatedMeetingHeading(text) || meetingBannerTitle(text)) && ++found > 1) return true;
     }
     return false;
 }
@@ -915,6 +930,13 @@ export function indexSections(content: string): Index {
         }
 
         const { plain, wrapped } = emphasis(text);
+        // In a series file each meeting's title line is the top of its own
+        // section, so the agenda and notes under it nest beneath it.
+        const series = meetings && plain ? meetingBannerTitle(plain) : null;
+        if (series) {
+            place(1, 0, false, false, "heading", series, at);
+            continue;
+        }
         if (!plain || isBanner(plain, meetings) || isDateLine(plain)) continue;
         // "Last Updated April 2026" is the revision stamp under the title
         // block. Closing the block here is what lets the first article be a
