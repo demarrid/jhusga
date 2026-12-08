@@ -21,6 +21,10 @@ export async function GET(_request: Request, { params }: { params: Promise<{ fil
             "Content-Length": String(headshot.bytes.length),
             "X-Content-Type-Options": "nosniff",
             "Cache-Control": current ? "public, max-age=31536000, immutable" : "no-store",
+            // Browser max-age alone does not cache function responses on Vercel.
+            // Share versioned photos across visitors without another DB read.
+            // Keep stale URLs uncached because they serve the replacement photo.
+            "CDN-Cache-Control": current ? "public, s-maxage=31536000" : "no-store",
             "Content-Security-Policy": "default-src 'none'; sandbox",
         },
     });

@@ -302,6 +302,75 @@ export async function getDocumentPage(
         };
     }
 
+    const page = await cachedDocumentPage(documentPageKey({ ...filters, query, sort, limit }));
+    return hydrateDocumentPage(page);
+}
+
+/**
+ * A listing request reduced to what decides its result, in one order, so the
+ * same page asked two ways (`?kind=a,b` and `?kind=b,a`, or the listing and
+ * the infinite-scroll route) shares one cache entry.
+ */
+type DocumentPageKey = {
+    query: string;
+    kind: string[];
+    session: SessionFilter;
+    personId: string[];
+    role: string[];
+    officeId: string[];
+    sort: DocumentSort;
+    cursor: DocumentCursor | null;
+    limit: number;
+};
+
+function documentPageKey(
+    filters: DocumentFilters & { sort: DocumentSort; cursor?: DocumentCursor | null; limit: number },
+): DocumentPageKey {
+    const values = (value: FilterValues | undefined) => [...new Set(parseFilterValues(value))].sort();
+    return {
+        query: filters.query ?? "",
+        kind: values(filters.kind),
+        session: filters.session ?? SESSION_NUMBER,
+        personId: values(filters.personId),
+        role: values(filters.role),
+        officeId: values(filters.officeId),
+        sort: filters.sort,
+        cursor: filters.cursor ? { after: filters.cursor.after, offset: filters.cursor.offset } : null,
+        limit: filters.limit,
+    };
+}
+
+/*
+ * The listing used to read the database on every request: two queries, three
+ * with a search. Crawlers that pass as browsers walk its category views and
+ * filter combinations, which made it most of the daily operation count while
+ * about a hundred people a day were reading. Sync, a visit refresh and the
+ * newsletter expire ARCHIVE_CACHE_TAG, so a reader still sees a change as soon
+ * as it lands; CLI edits show within the hour, as on the homepage.
+ */
+const cachedDocumentPage = unstable_cache(
+    loadDocumentPage,
+    ["getDocumentPage-v1"],
+    { tags: [ARCHIVE_CACHE_TAG], revalidate: ARCHIVE_CACHE_SECONDS },
+);
+
+/** Next's Data Cache serializes Dates as strings; see hydrateDocumentDetail. */
+function hydrateDocumentPage(page: DocumentPage): DocumentPage {
+    const date = (value: Date | string | null) => value === null ? null : new Date(value);
+    return {
+        ...page,
+        documents: page.documents.map((document) => ({
+            ...document,
+            driveCreatedTime: date(document.driveCreatedTime),
+            driveModifiedTime: date(document.driveModifiedTime),
+            createdAt: date(document.createdAt),
+            datedAt: date(document.datedAt),
+        })),
+    };
+}
+
+async function loadDocumentPage(filters: DocumentPageKey): Promise<DocumentPage> {
+    const { query, sort, limit } = filters;
     const candidates = await prisma.document.findMany({
         where: documentWhere(filters),
         select: {
