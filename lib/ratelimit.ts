@@ -62,10 +62,17 @@ function coarsen(address: string): string {
 async function clientNetwork(): Promise<string> {
     const requestHeaders = await headers();
 
+    // Behind a Cloudflare Tunnel (self-hosting) Cloudflare sets
+    // cf-connecting-ip itself, while it only appends to x-forwarded-for, whose
+    // first entry the caller can forge. The server listens on loopback only,
+    // so every request came through the tunnel and this header is Cloudflare's.
+    // On Vercel nothing strips it, so there a caller could set it: skip it.
+    const cloudflare = process.env.VERCEL ? "" : requestHeaders.get("cf-connecting-ip")?.trim();
+
     // x-forwarded-for is a chain; the first entry is the original client.
     // Everything after it was added by a hop and is not the caller.
     const forwarded = requestHeaders.get("x-forwarded-for")?.split(",")[0]?.trim();
-    const address = forwarded || requestHeaders.get("x-real-ip") || "";
+    const address = cloudflare || forwarded || requestHeaders.get("x-real-ip") || "";
 
     return address ? coarsen(address) : "unknown";
 }

@@ -110,11 +110,12 @@
 .notice {
   margin: 0;
   color: #627588;
-  font-size: 0.75rem;
+  font-size: 0.95rem;
+  font-weight: 560;
   line-height: 1.6;
   text-align: center;
   white-space: nowrap;
-  animation: breathe 4.8s ease-in-out infinite;
+  animation: breathe 3.2s ease-in-out infinite;
 }
 
 .notice a {
@@ -136,8 +137,8 @@
 }
 
 @keyframes breathe {
-  0%, 100% { color: #627588; }
-  50% { color: #1c334c; }
+  0%, 100% { color: #9aa8b6; transform: scale(1); }
+  50% { color: #002d72; transform: scale(1.04); }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -146,7 +147,9 @@
   }
 }
 
-@media (min-width: 681px) and (max-width: 1200px) {
+/* Wide enough for the notice to share the row with the logo and navigation
+   only above this; below it the notice takes a row of its own. */
+@media (min-width: 681px) and (max-width: 1360px) {
   .inner {
     grid-template-columns: auto 1fr;
     gap: 0.75rem 2rem;

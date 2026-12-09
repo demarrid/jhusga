@@ -5,7 +5,7 @@ import { getRecentActivity } from "@/server/activity";
 import HeroBackground from "@/app/(components)/HeroBackground";
 import RecentCarousel from "@/app/(components)/RecentCarousel";
 import styles from "@/app/home.module.css";
-import { pageMetadata } from "@/lib/seo";
+import { UNOFFICIAL_NOTICE, pageMetadata } from "@/lib/seo";
 
 /** The same paragraph the page opens with under "About the SGA". */
 const ABOUT_THE_SGA =
@@ -16,7 +16,7 @@ const ABOUT_THE_SGA =
 
 // No title: the home page carries the site's full name from the root layout.
 export const metadata: Metadata = pageMetadata({
-  description: ABOUT_THE_SGA,
+  description: `Unofficial, student-run site. ${ABOUT_THE_SGA}`,
   path: "/",
 });
 
@@ -31,6 +31,16 @@ export default async function Home() {
     <div className={styles.page}>
       <section className={styles.hero}>
         <div className={styles.copy}>
+          <a className={styles.noticeLink} href={UNOFFICIAL_NOTICE.url} target="_blank" rel="noopener noreferrer">
+            <span>
+              {UNOFFICIAL_NOTICE.title.replace(/jhusga\.org$/, "")}
+              <span className={styles.noticeTail}>
+                <span className={styles.noticeDomain}>jhusga.org</span>
+                <span className={`${styles.arrow} ${styles.noticeArrow}`} aria-hidden="true">↗</span>
+              </span>
+            </span>
+          </a>
+
           <h1 className={styles.title}>
             <span className={styles.session}>The 114th</span>
             <span>Student Government Association</span>

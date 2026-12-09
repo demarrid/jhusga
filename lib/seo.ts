@@ -18,10 +18,22 @@ import { truncateAtWord } from "@/lib/cite";
  * trusting the root layout to fill in the site name and image.
  */
 
-export const SITE_NAME = "SGA at JHU";
+// The site is not run or endorsed by the SGA or the University, and says so
+// wherever a search result or embed names it. See UNOFFICIAL_NOTICE.
+export const SITE_NAME = "SGA at JHU (Unofficial)";
 
 export const SITE_TITLE =
-    "Student Government Association at Johns Hopkins University";
+    "Student Government Association at Johns Hopkins University (Unofficial)";
+
+/**
+ * The statement on why the site is unofficial, linked from the home page. It
+ * is archived like a linked file (Drive 1do_bE6Ea1xd6FCEos1Lkb0YorTkqsWwNvT0vLBH5Cm4);
+ * the UUID redirects to the document's slug once it has one.
+ */
+export const UNOFFICIAL_NOTICE = {
+    title: "On the Unofficial Nature of jhusga.org",
+    url: "/documents/02c03528-e7de-41a4-8fc1-e9a62bb22b57",
+} as const;
 
 /** "%s" is the page's own title; the suffix keeps the site name in every tab and embed. */
 export const TITLE_TEMPLATE = `%s · ${SITE_NAME}`;
@@ -59,8 +71,9 @@ export const OG_IMAGE = {
 
 /** The site in one sentence, for the pages that have no better one. */
 export const DEFAULT_DESCRIPTION =
-    "Documents, legislation, meeting minutes, contacts, and a public forum for the " +
-    "Student Government Association at Johns Hopkins University.";
+    "An unofficial, student-run site: documents, legislation, meeting minutes, " +
+    "contacts, and a public forum for the Student Government Association at " +
+    "Johns Hopkins University. Not affiliated with or endorsed by the SGA or JHU.";
 
 /** Longest a description gets before search engines and embeds cut it themselves. */
 const DESCRIPTION_MAX = 300;
