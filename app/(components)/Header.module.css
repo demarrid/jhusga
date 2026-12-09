@@ -137,8 +137,8 @@
 }
 
 @keyframes breathe {
-  0%, 100% { color: #9aa8b6; transform: scale(1); }
-  50% { color: #002d72; transform: scale(1.04); }
+  0%, 100% { color: #9aa8b6; opacity: 0.6; }
+  50% { color: #002d72; opacity: 1; }
 }
 
 @media (prefers-reduced-motion: reduce) {

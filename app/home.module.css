@@ -118,20 +118,30 @@
   transition: transform 180ms ease;
 }
 
-/* The unofficial-site notice: a full-width bar above the title, on the same
-   left edge as the link below it, set well clear of the title. */
+/* The unofficial-site notice: a bar across the whole hero above the title and
+   the carousel, starting on the title's left edge and running to the right
+   edge of the page. Narrow screens stack the hero, so there it is simply the
+   first row; wide ones get the override in the min-width query below. */
 .noticeLink {
+  position: relative;
+  z-index: 2;
   display: block;
-  width: 100%;
-  margin-top: -6.5rem;
-  margin-bottom: 5rem;
+  align-self: stretch;
+  margin: -2rem calc(-1 * max(6vw, 1.5rem)) 3.5rem 0;
   /* Tall above, tight below: the words sit low, on the border. */
   padding: 3rem 1.1rem 0.65rem 0;
   border-bottom: 1px solid #002d72;
-  background: linear-gradient(0deg,
+  /* A navy tint over a white wash, both fading out upward; the wash keeps the
+     words legible where the band crosses the video on the right. */
+  background:
+    linear-gradient(0deg,
       rgba(0, 45, 114, 0.13) 0%,
       rgba(0, 45, 114, 0.04) 55%,
-      rgba(0, 45, 114, 0) 100%);
+      rgba(0, 45, 114, 0) 100%),
+    linear-gradient(0deg,
+      rgba(255, 255, 255, 0.88) 0%,
+      rgba(255, 255, 255, 0.6) 55%,
+      rgba(255, 255, 255, 0) 100%);
   color: #002d72;
   font-size: clamp(1.45rem, 2.3vw, 2.1rem);
   font-weight: 680;
@@ -139,6 +149,25 @@
   line-height: 1.4;
   text-decoration: none;
   text-transform: uppercase;
+  animation: copy-in 700ms ease-out both;
+}
+
+/* Side by side, the copy is centred in the hero and the carousel is pinned
+   to its middle, so the notice takes the top band and both move down by the
+   room it needs (the carousel reads --hero-notice-space). */
+@media (min-width: 1101px) {
+  .hero {
+    --hero-notice-space: 7.5rem;
+    padding-top: calc(var(--hero-notice-space) + clamp(2rem, 4vw, 4rem));
+  }
+
+  .noticeLink {
+    position: absolute;
+    top: 0;
+    right: 0;
+    left: max(6vw, 1.5rem);
+    margin: 0;
+  }
 }
 
 /* The arrow never wraps away from the domain it follows. */
@@ -385,8 +414,7 @@
 
   /* The hero's top padding is smaller here and it clips its overflow. */
   .noticeLink {
-    margin-top: -3rem;
-    margin-bottom: 3.5rem;
+    margin: -3rem -1.25rem 2.5rem 0;
     padding-top: 2rem;
   }
 

@@ -14,7 +14,8 @@
 
   position: absolute;
   z-index: 3;
-  top: 50%;
+  /* The home hero sets --hero-notice-space when a notice band takes its top. */
+  top: calc(50% + var(--hero-notice-space, 0px) / 2);
   right: var(--edge);
   width: min(33vw, calc(50vw - var(--edge)));
   transform: translateY(-50%);

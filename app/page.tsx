@@ -30,17 +30,18 @@ export default async function Home() {
   return (
     <div className={styles.page}>
       <section className={styles.hero}>
-        <div className={styles.copy}>
-          <a className={styles.noticeLink} href={UNOFFICIAL_NOTICE.url} target="_blank" rel="noopener noreferrer">
-            <span>
-              {UNOFFICIAL_NOTICE.title.replace(/jhusga\.org$/, "")}
-              <span className={styles.noticeTail}>
-                <span className={styles.noticeDomain}>jhusga.org</span>
-                <span className={`${styles.arrow} ${styles.noticeArrow}`} aria-hidden="true">↗</span>
-              </span>
+        {/* A row of its own across the hero, above the title and the carousel. */}
+        <a className={styles.noticeLink} href={UNOFFICIAL_NOTICE.url} target="_blank" rel="noopener noreferrer">
+          <span>
+            {UNOFFICIAL_NOTICE.title.replace(/jhusga\.org$/, "")}
+            <span className={styles.noticeTail}>
+              <span className={styles.noticeDomain}>jhusga.org</span>
+              <span className={`${styles.arrow} ${styles.noticeArrow}`} aria-hidden="true">↗</span>
             </span>
-          </a>
+          </span>
+        </a>
 
+        <div className={styles.copy}>
           <h1 className={styles.title}>
             <span className={styles.session}>The 114th</span>
             <span>Student Government Association</span>
