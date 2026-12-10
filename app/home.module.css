@@ -127,24 +127,27 @@
   z-index: 2;
   display: block;
   align-self: stretch;
-  margin: -2rem 0 3.5rem;
-  /* Tall above, tight below: the words sit low, on the border. */
-  padding: 3rem 1.25rem 0.65rem;
-  border-bottom: 1px solid #002d72;
-  /* A navy tint over a white wash, both fading out upward; the wash keeps the
-     words legible where the band crosses the video on the right. */
-  background:
-    linear-gradient(0deg,
-      rgba(0, 45, 114, 0.07) 0%,
-      rgba(0, 45, 114, 0.02) 55%,
-      rgba(0, 45, 114, 0) 100%),
-    linear-gradient(0deg,
-      rgba(255, 255, 255, 0.5) 0%,
-      rgba(255, 255, 255, 0.3) 55%,
-      rgba(255, 255, 255, 0) 100%);
+  margin: 40px 0 3.5rem;
+  /* As much room above the words as below. */
+  padding: 0.9rem 1.25rem;
+  border: 1px solid #002d72;
+  /* At 95%, so the video on the right only faintly shows through: a very
+     light gray at the bottom edge fading to white by halfway up, so the
+     upper half is plain white. */
+  background: linear-gradient(0deg,
+    rgba(238, 240, 243, 0.95) 0%,
+    rgba(255, 255, 255, 0.95) 50%);
+  /* The bezel: a light edge inside the top and left, a navy shade inside the
+     bottom and right, and a soft drop below, so the band stands slightly
+     raised. */
+  box-shadow:
+    inset 1px 1px 0 rgba(255, 255, 255, 0.95),
+    inset -1px -1px 0 rgba(0, 45, 114, 0.22),
+    0 2px 6px rgba(0, 45, 114, 0.12);
   color: #002d72;
   font-size: clamp(1.45rem, 2.3vw, 2.1rem);
-  font-weight: 680;
+  /* The lead-in words a step lighter than the domain they lead to. */
+  font-weight: 630;
   letter-spacing: 0.04em;
   line-height: 1.4;
   text-decoration: none;
@@ -152,19 +155,38 @@
   animation: copy-in 700ms ease-out both;
 }
 
+/* On hover or focus, a solid white fades in over the gradient, lifting the
+   band to plain white. The link's z-index makes it a stacking context, so
+   -1 keeps this above the band's own background and under the words. */
+.noticeLink::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: #ffffff;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 320ms ease;
+}
+
+.noticeLink:hover::before,
+.noticeLink:focus-visible::before {
+  opacity: 1;
+}
+
 /* Side by side, the copy is centred in the hero and the carousel is pinned
    to its middle, so the notice takes the top band and both move down by the
    room it needs (the carousel reads --hero-notice-space). */
 @media (min-width: 1101px) {
   .hero {
-    --hero-notice-space: 7.5rem;
+    --hero-notice-space: calc(7.5rem + 40px);
     padding-top: calc(var(--hero-notice-space) + clamp(2rem, 4vw, 4rem));
   }
 
   /* right: the carousel's own --edge, so the two end on one line. */
   .noticeLink {
     position: absolute;
-    top: 0;
+    top: calc(1.75rem + 40px);
     right: max(4vw, 1.75rem);
     left: max(6vw, 1.5rem);
     margin: 0;
@@ -182,6 +204,7 @@
 }
 
 .noticeDomain {
+  font-weight: 680;
   text-decoration: underline;
   text-decoration-thickness: 1px;
   text-underline-offset: 0.22em;
@@ -415,8 +438,8 @@
 
   /* The hero's top padding is smaller here and it clips its overflow. */
   .noticeLink {
-    margin: -3rem 0 2.5rem;
-    padding: 2rem 1rem 0.65rem;
+    margin: calc(-1.5rem + 40px) 0 2.5rem;
+    padding: 0.75rem 1rem;
   }
 
   .introduction,
@@ -434,6 +457,7 @@
   }
 
   .arrow,
+  .noticeLink::before,
   .introductionCopy a,
   .quickLinksList a {
     transition: none;
