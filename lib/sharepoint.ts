@@ -4,8 +4,8 @@
  * SGA agendas paste Microsoft sharing URLs next to Drive ones -- the
  * Treasurer's report lives in a personal OneDrive, not the master folder.
  * Graph's `/shares` API can resolve those URLs the same way a browser does:
- * anonymous "anyone with the link" shares need no token, and organisation
- * links need an app registered in the JHU tenant (see .env.example).
+ * anonymous "anyone with the link" shares need no token. Organisation-only
+ * links are never read (see graphFetch).
  *
  * A file Graph will not serve is left unresolved, the way a private Drive
  * bill is. The sharing URL stays in the document; the reader still has it.
@@ -124,51 +124,6 @@ export function isSharePointFileId(fileId: string): boolean {
     return fileId.startsWith(SHAREPOINT_FILE_PREFIX);
 }
 
-let cachedToken: { value: string | null; fetchedAt: number } | null = null;
-const TOKEN_TTL_MS = 50 * 60 * 1000;
-
-async function graphToken(): Promise<string | null> {
-    const preset = process.env.MICROSOFT_GRAPH_TOKEN?.trim();
-    if (preset) return preset;
-
-    if (cachedToken && Date.now() - cachedToken.fetchedAt < TOKEN_TTL_MS) {
-        return cachedToken.value;
-    }
-
-    const tenant = process.env.MICROSOFT_TENANT_ID?.trim();
-    const clientId = process.env.MICROSOFT_CLIENT_ID?.trim();
-    const secret = process.env.MICROSOFT_CLIENT_SECRET?.trim();
-    if (!tenant || !clientId || !secret) {
-        cachedToken = { value: null, fetchedAt: Date.now() };
-        return null;
-    }
-
-    const response = await fetch(
-        `https://login.microsoftonline.com/${encodeURIComponent(tenant)}/oauth2/v2.0/token`,
-        {
-            method: "POST",
-            headers: { "Content-Type": "application/x-www-form-urlencoded" },
-            body: new URLSearchParams({
-                client_id: clientId,
-                client_secret: secret,
-                grant_type: "client_credentials",
-                scope: "https://graph.microsoft.com/.default",
-            }),
-            cache: "no-store",
-        },
-    );
-
-    if (!response.ok) {
-        cachedToken = { value: null, fetchedAt: Date.now() };
-        return null;
-    }
-
-    const payload = (await response.json()) as { access_token?: string };
-    const token = payload.access_token ?? null;
-    cachedToken = { value: token, fetchedAt: Date.now() };
-    return token;
-}
-
 type GraphUser = { displayName?: string };
 
 type GraphItem = {
@@ -185,13 +140,14 @@ function displayName(actor: { user?: GraphUser } | undefined): string | null {
     return actor?.user?.displayName ?? null;
 }
 
+/**
+ * Always anonymous. Only "anyone with the link" shares are read: a link
+ * limited to the Johns Hopkins organisation stays unresolved, because reading
+ * it would need credentials in the University's tenant and would republish
+ * what its owner chose to share only inside the University.
+ */
 async function graphFetch(path: string, attempt = 0): Promise<Response> {
-    const token = await graphToken();
-    const headers: Record<string, string> = {};
-    if (token) headers.Authorization = `Bearer ${token}`;
-
     const response = await fetch(`https://graph.microsoft.com/v1.0/${path}`, {
-        headers,
         cache: "no-store",
     });
 
@@ -215,8 +171,8 @@ function mimeFor(kind: SharePointKind, reported: string | undefined): string {
 /**
  * Metadata for a sharing URL, or null when Graph will not serve it.
  *
- * 401/403/404 are ordinary: the link is organisation-only and we have no
- * token, or the file was taken down. None of those fail a sync.
+ * 401/403/404 are ordinary: the link is organisation-only, which is never
+ * read, or the file was taken down. None of those fail a sync.
  */
 export async function getSharePointFile(url: string): Promise<SharePointFile | null> {
     const kind = sharePointKind(url);

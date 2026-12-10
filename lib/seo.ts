@@ -8,7 +8,7 @@ import { truncateAtWord } from "@/lib/cite";
  *
  * Search results, Discord, Slack, iMessage and the rest read the <head> and
  * nothing else, so a page whose only metadata is the site's name shows up
- * everywhere as "SGA at JHU" with the same sentence under it. Every page
+ * everywhere under the site's name with the same sentence under it. Every page
  * builds its metadata through `pageMetadata` so that what the embed shows is
  * the same thing a reader would see first on the page: a document's summary,
  * a thread's opening lines, the paragraph the home page leads with.
@@ -19,11 +19,14 @@ import { truncateAtWord } from "@/lib/cite";
  */
 
 // The site is not run or endorsed by the SGA or the University, and says so
-// wherever a search result or embed names it. See UNOFFICIAL_NOTICE.
-export const SITE_NAME = "SGA at JHU (Unofficial)";
+// wherever a search result or embed names it. See UNOFFICIAL_NOTICE. Johns
+// Hopkins's name rules let a student site name whose records it holds, not
+// take the University's or the SGA's name as its own, so "Unofficial" leads
+// and the name describes the archive rather than brands it.
+export const SITE_NAME = "Unofficial SGA Archive";
 
 export const SITE_TITLE =
-    "Student Government Association at Johns Hopkins University (Unofficial)";
+    "Unofficial archive of the Student Government Association at Johns Hopkins";
 
 /**
  * The statement on why the site is unofficial, linked from the home page. It
@@ -57,17 +60,19 @@ export function siteUrl(): URL {
 }
 
 /**
- * The square logo, as the thumbnail beside every embed.
+ * The site's own mark with "Unofficial" under it, as the thumbnail beside
+ * every embed. Never the SGA's seal: an embed shows the image without the
+ * page's notices, so the image itself has to say whose site this is not.
  *
  * Square rather than a 1200x630 banner on purpose: with `twitter:card` set to
  * "summary", Discord and Slack render the image as an icon beside the text
- * rather than a billboard above it, which is what a seal looks right as.
+ * rather than a billboard above it.
  */
 export const OG_IMAGE = {
     url: "/og-image.png",
     width: 512,
     height: 512,
-    alt: "Seal of the Student Government Association at Johns Hopkins University",
+    alt: "Unofficial SGA Archive",
     type: "image/png",
 } as const;
 

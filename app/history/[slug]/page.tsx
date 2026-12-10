@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { CSSProperties, ReactNode } from "react";
 
+import AiNotice from "@/app/(components)/AiNotice";
 import CitedProse from "@/app/(components)/CitedProse";
 import {
     HISTORY_EVENT_KIND_LABELS,
@@ -257,9 +258,15 @@ export default async function HistoryTopicPage({ params, searchParams }: PagePro
                             })}
                         </div>
 
+                        <AiNotice subject="This timeline" />
                         <details className={styles.method}>
                             <summary>How this timeline was made</summary>
                             <ul>
+                                <li>
+                                    An AI model did the reading and wrote the entries, so an entry can
+                                    misstate a document or attach a name to the wrong person. Check the
+                                    passage each one cites.
+                                </li>
                                 <li>
                                     Every document in the archive that mentions the subject was read on its own,
                                     and what it records was written down with a quote. A quote that could not be

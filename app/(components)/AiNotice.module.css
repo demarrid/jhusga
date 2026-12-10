@@ -1,0 +1,11 @@
+.notice {
+  margin: 0.75rem 0 0;
+  color: #66788b;
+  font-size: 0.8rem;
+  line-height: 1.5;
+}
+
+.notice a {
+  color: inherit;
+  text-decoration: underline;
+}

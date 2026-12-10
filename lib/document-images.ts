@@ -6,6 +6,6 @@ export type DocumentImage = {
     alt: string;
     width: number;
     height: number;
-    /** A copy of the site's own seal (lib/seal.ts), so a bill header can draw public/logo.png instead. */
+    /** A copy of the site's own seal (lib/seal.ts), so a bill header can draw public/archive/sga-seal.png instead. */
     seal?: boolean;
 };

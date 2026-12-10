@@ -206,6 +206,11 @@ async function linksStep(slice: Slice): Promise<boolean> {
  * fixed once, on the run row, so later slices index the same list.
  */
 async function revisionAuthorsStep(slice: Slice): Promise<boolean> {
+    // Switched off: Drive edit history is readable only with editor access to
+    // the SGA's files, and the archive no longer publishes anything read that
+    // way (server/activity.ts credits minutes to the public file owner). Set
+    // REVISION_HISTORY_ENABLED=true only for a deployment the SGA runs itself.
+    if (process.env.REVISION_HISTORY_ENABLED !== "true") return true;
     const { state } = slice;
     const changed = [...new Set(state.summary.revisionAuthorFileIds)];
     state.revisionAuthors ??= { at: 0 };

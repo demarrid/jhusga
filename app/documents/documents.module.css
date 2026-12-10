@@ -122,6 +122,18 @@
   text-transform: uppercase;
 }
 
+.personNote {
+  margin: 0.9rem 0 0;
+  color: #607286;
+  font-size: 0.8rem;
+  line-height: 1.5;
+}
+
+.personNote a {
+  color: inherit;
+  text-decoration: underline;
+}
+
 .listToolbar {
   padding-bottom: 1.1rem;
 }

@@ -22,6 +22,7 @@ import { defaultDocumentSort, parseDocumentSort } from "@/lib/document-sort";
 import { documentKindLabel, isDocumentCategory } from "@/lib/kinds";
 import { SESSION_LABEL, pageMetadata } from "@/lib/seo";
 import { documentPath } from "@/lib/document-path";
+import { CORRECTIONS_EMAIL, CORRECTIONS_MAILTO } from "@/lib/site-contact";
 
 import DocumentResults from "./DocumentResults";
 import styles from "./documents.module.css";
@@ -236,6 +237,15 @@ export default async function Documents({
               </div>
               <p>{resultLabel}</p>
             </div>
+            {person.length > 0 && (
+              // Names are matched to people automatically, so a filter by person
+              // can include a namesake or miss a record; say so where it is used.
+              <p className={styles.personNote}>
+                Names are matched to people automatically and can be wrong. To report a
+                wrong match or ask for a name to be removed, email{" "}
+                <a href={CORRECTIONS_MAILTO}>{CORRECTIONS_EMAIL}</a>.
+              </p>
+            )}
 
             <DocumentResults
               key={listSearch}

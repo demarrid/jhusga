@@ -9,7 +9,10 @@ async function main() {
     assert.match(email.text, /012345/);
     assert.match(email.html!, /expire in 15 minutes/);
     assert.match(email.text, /expire in 15 minutes/);
-    assert.match(email.html!, /https:\/\/www\.jhusga\.org\/logo\.png/);
+    // Goes to Hopkins inboxes: says it is not from the SGA or JHU and carries no seal.
+    assert.doesNotMatch(email.html!, /<img/);
+    assert.match(email.html!, /not from the Student Government Association or Johns Hopkins University/);
+    assert.match(email.text, /not from the Student Government Association or Johns Hopkins University/);
     assert.throws(() => signInEmail('<script>', 15));
     const originalFetch = globalThis.fetch;
     const originalKey = process.env.RESEND_API_KEY;
@@ -24,7 +27,7 @@ async function main() {
         for (const from of ['noreply@example.org', 'Old Name <noreply@example.org>']) {
             process.env.RESEND_FROM = from;
             await sendMail({ to: 'reader@example.org', ...email });
-            assert.equal(sent.at(-1)?.from, 'SGA at JHU <noreply@example.org>');
+            assert.equal(sent.at(-1)?.from, 'Unofficial SGA Archive <noreply@example.org>');
             assert.equal(sent.at(-1)?.html, email.html);
             assert.equal(sent.at(-1)?.text, email.text);
         }

@@ -11,9 +11,9 @@ export default function Footer() {
         <ScrollTopLink className={styles.identity} href="/">
           <Image src="/logo.png" alt="" width={58} height={58} />
           <span>
-            The {getSessionString()}
+            Unofficial archive of the
             <strong>Student Government Association</strong>
-            at Johns Hopkins University
+            at Johns Hopkins · {getSessionString()} session
           </span>
         </ScrollTopLink>
 
@@ -59,12 +59,25 @@ export default function Footer() {
       </div>
  
 
+      {/* Johns Hopkins asks independent student publications to say this in
+          a prominent place; the footer is on every page. */}
+      <p className={styles.disclaimer}>
+        jhusga.org is an independent student publication. It is not run, reviewed,
+        approved or endorsed by the Student Government Association or Johns Hopkins
+        University, and it does not express the policies, positions or opinions of
+        either. Its operators are solely responsible for its content.
+      </p>
+
       <div className={styles.finePrint}>
         <p>
           Student representation, legislation, and public records.{" "}
           <a href="https://fun.jhusga.org">Bored?</a>
         </p>
-        <ScrollTopLink href="/privacy">Privacy and metrics</ScrollTopLink>
+        <nav className={styles.legal} aria-label="Site information">
+          <ScrollTopLink href="/privacy">Privacy</ScrollTopLink>
+          <ScrollTopLink href="/terms">Terms</ScrollTopLink>
+          <ScrollTopLink href="/terms#corrections">Corrections and removal</ScrollTopLink>
+        </nav>
       </div>
     </footer>
   );

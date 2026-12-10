@@ -10,6 +10,7 @@ import {
 } from "react";
 
 import { askArchive, askArchiveSources } from "@/server/search";
+import AiNotice from "@/app/(components)/AiNotice";
 import CitedProse from "@/app/(components)/CitedProse";
 import LoadingBar from "@/app/(components)/LoadingBar";
 import { MAX_QUESTION_CHARS, describeQuestionReading, questionFocus } from "@/config/search";
@@ -392,6 +393,7 @@ function Answer({ answer }: { answer: QuestionAnswer }) {
                     )}
 
                     <CitedProse content={answer.content} citations={answer.citations} />
+                    <AiNotice subject="This answer" />
                 </div>
             ) : (
                 reason && <p className={styles.notice}>{reason}</p>

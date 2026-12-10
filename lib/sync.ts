@@ -566,24 +566,16 @@ export async function recordArchiveSourceOwners(options: {
         byFile.set(fileId, [...(byFile.get(fileId) ?? []), document.id]);
     }
 
-    const { oauthFileOwner } = await import("@/lib/drive-revisions");
     let documentsUpdated = 0;
     for (const [fileId, ids] of byFile) {
         if (options.deadline !== undefined && Date.now() >= options.deadline) {
             return { complete: false, documentsUpdated };
         }
         checked.add(fileId);
-        let owner: DriveFile["owner"] | undefined = (await getFileOwner(fileId)) ?? undefined;
-        if (!owner) {
-            try {
-                owner = await oauthFileOwner(fileId);
-            } catch (error) {
-                console.warn(`archive owner: ${fileId} — ${error instanceof Error ? error.message : String(error)}`);
-                continue;
-            }
-        }
-        // Nobody with access was asked; leave it for a sync that can ask.
-        if (owner === undefined) continue;
+        // Only what the public file shows. A file whose owner the public API
+        // will not name is recorded as having none, rather than asked of an
+        // account with editor access to the SGA's files.
+        const owner: DriveFile["owner"] | null = await getFileOwner(fileId);
         const result = await prisma.document.updateMany({
             where: { id: { in: ids } },
             data: owner

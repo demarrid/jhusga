@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 
 /**
  * Archive excerpts inherit the Drive owner of the compilation they share as
- * `source`; unreadable files stay unmarked until someone with access can ask.
+ * `source`. Only the public file is asked: a file it will not name an owner
+ * for is marked as having none, never looked up with editor access.
  * Prisma and Drive are fixtures: no database or network is used.
  */
 async function main() {
@@ -40,8 +41,8 @@ async function main() {
     const checked = new Set<string>();
     assert.deepEqual(await recordArchiveSourceOwners({ checked }), { complete: true, documentsUpdated: 2 });
     assert.deepEqual(rows.slice(0, 2).map(row => row.driveOwnerEmail), ["th9435@gmail.com", "th9435@gmail.com"]);
-    // Nobody with access could be asked, so it is retried later rather than marked.
-    assert.equal(rows[2]!.driveOwnerEmail, null);
+    // The public API will not name its owner, so it is recorded as having none.
+    assert.equal(rows[2]!.driveOwnerEmail, "");
     assert.equal(rows[3]!.driveOwnerEmail, null);
     assert.equal(requested.length, 2, "one lookup per source file, none for non-Drive sources");
     assert.equal(checked.size, 2);
@@ -52,6 +53,7 @@ async function main() {
     assert.equal(requested.length, 0);
 
     // A past deadline stops before the first lookup.
+    rows[2]!.driveOwnerEmail = null;
     assert.equal((await recordArchiveSourceOwners({ deadline: 0 })).complete, false);
 
     const { matchAccount } = await import("../lib/accounts");

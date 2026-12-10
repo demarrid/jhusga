@@ -35,7 +35,7 @@ import {
     type ActivityLane,
     type ActivityLaneId,
 } from "@/lib/activity";
-import { editorDisplayName, mergeRankedEditors, rankedEditors } from "@/lib/editors";
+import { editorDisplayName } from "@/lib/editors";
 import { demoDocuments } from "@/lib/demo-data";
 import { findQuote } from "@/lib/anchor";
 import { prisma } from "@/lib/prisma";
@@ -59,7 +59,7 @@ import { canonicalPersonName } from "@/lib/names";
 // cache key on every request. Explicit dates remain useful for archive previews.
 const cachedRecentActivity = unstable_cache(
     () => loadRecentActivity(new Date()),
-    ["recent-activity-v6"],
+    ["recent-activity-v7"],
     { tags: [ARCHIVE_CACHE_TAG], revalidate: ARCHIVE_CACHE_SECONDS },
 );
 
@@ -336,35 +336,11 @@ function toCard(
 }
 
 /**
- * Every published minutes record of each card's meeting, the card's own first.
- * A card without a meeting key is its own only record.
- */
-async function meetingRecords(cardIds: string[]): Promise<Map<string, string[]>> {
-    const result = new Map(cardIds.map(id => [id, [id]]));
-    if (!cardIds.length) return result;
-    const cards = await prisma.document.findMany({
-        where: { id: { in: cardIds } },
-        select: { id: true, meetingKey: true },
-    });
-    const keys = [...new Set(cards.flatMap(card => card.meetingKey ? [card.meetingKey] : []))];
-    if (!keys.length) return result;
-    const siblings = await prisma.document.findMany({
-        where: { meetingKey: { in: keys }, meetingRole: "minutes", kind: { startsWith: "minutes." }, reviewState: "published" },
-        select: { id: true, meetingKey: true },
-        orderBy: { id: "asc" },
-    });
-    for (const card of cards) {
-        if (!card.meetingKey) continue;
-        const others = siblings.filter(sibling => sibling.meetingKey === card.meetingKey && sibling.id !== card.id);
-        result.set(card.id, [card.id, ...others.map(sibling => sibling.id)]);
-    }
-    return result;
-}
-
-/**
  * Legislation is credited from the lines the bill itself writes. Minutes are
- * credited from substantive writing in retained OAuth revision snapshots.
- * Unknown history and unresolved handles earn no inferred authorship.
+ * credited to the file's resolved Drive owner, which the public file shows.
+ * Drive edit history is not used: reading it needs editor access to the SGA's
+ * files, and that access is not the archive's to publish from. Unresolved
+ * owners earn no inferred authorship.
  */
 async function attachAuthors(
     lanes: ActivityLane[],
@@ -372,16 +348,7 @@ async function attachAuthors(
     const legislationIds = lanes
         .filter((lane) => lane.id !== "meetings")
         .flatMap((lane) => lane.cards.map((card) => card.id));
-    const meetingIds = lanes
-        .filter((lane) => lane.id === "meetings")
-        .flatMap((lane) => lane.cards.map((card) => card.id));
-    // A card stands for its meeting, and a meeting can have more than one
-    // published minutes record (two officers' write-ups of Executive #11).
-    // Each is credited from its own history; the card lists the writers of all.
-    const recordsByCard = await meetingRecords(meetingIds);
-    const recordIds = [...new Set([...recordsByCard.values()].flat())];
-
-    const [contributors, revisions, people] = await Promise.all([
+    const [contributors, people] = await Promise.all([
         legislationIds.length
             ? prisma.documentContributor.findMany({
                   where: {
@@ -395,26 +362,6 @@ async function attachAuthors(
                   },
               })
             : [],
-        recordIds.length
-            ? prisma.driveRevision.findMany({
-                  where: {
-                      documentId: { in: recordIds },
-                  },
-                  select: {
-                      documentId: true,
-                      editorName: true,
-                      editorEmail: true,
-                      modifiedAt: true,
-                      revisionId: true,
-                      content: true,
-                      document: { select: {
-                          contentHash: true,
-                          driveModifiedTime: true,
-                          revisions: { select: { contentHash: true, driveModifiedTime: true } },
-                      } },
-                  },
-              })
-            : [],
         prisma.hopkinsAffiliate.findMany({ select: { id: true, name: true } }),
     ]);
 
@@ -425,24 +372,10 @@ async function attachAuthors(
         byDocument.set(contributor.documentId, list);
     }
 
-    // Exclude later Drive edits that the archive has not published (including
-    // rejected edits and historical snapshots after a published rollback).
-    const publishedRevisions = revisions.filter(revision => {
-        const document = revision.document;
-        const cutoff = document.revisions.find(stored => stored.contentHash === document.contentHash)
-            ?.driveModifiedTime ?? document.driveModifiedTime;
-        return cutoff !== null && revision.modifiedAt <= cutoff;
-    });
-    const authors = rankedEditors(publishedRevisions.map(revision => ({
-        ...revision, fetchedAt: revision.modifiedAt,
-    })));
-
     for (const lane of lanes) {
         for (const card of lane.cards) {
             if (lane.id === "meetings") {
-                const records = recordsByCard.get(card.id) ?? [card.id];
-                card.authors = [...new Set(mergeRankedEditors(records.map(id => authors.get(id) ?? []))
-                    .map(editor => editorDisplayName(editor, people)).filter(Boolean))].join(", ") || "Writing credit not verified";
+                card.authors = "Writing credit not verified";
             } else {
                 card.authors = authorLine(byDocument.get(card.id) ?? []);
             }
@@ -462,7 +395,7 @@ async function attachAuthors(
         }
     }
 
-    // Without qualifying writing history, fall back to the resolved owner.
+    // Minutes are credited to the resolved owner of the published file.
     const missingCredits = lanes.filter(lane => lane.id === "meetings")
         .flatMap(lane => lane.cards).filter(card => card.authors === "Writing credit not verified");
     if (missingCredits.length) {

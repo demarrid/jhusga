@@ -1,9 +1,10 @@
 import sharp from "sharp";
 
 /**
- * Whether an embedded image is the SGA seal in public/logo.png: the blue jay
+ * Whether an embedded image is the SGA seal in public/archive/sga-seal.png: the blue jay
  * on a gavel. Bills typed on the current letterhead embed a small, compressed
- * copy of it, and the bill header draws the site's own copy instead. The gold
+ * copy of it, and the bill header draws a clean copy of the same seal instead.
+ * The site never adds the seal where a document lacks it. The gold
  * seal on older bills (Johns Hopkins's portrait, "Veritas vos liberabit") is a
  * different image and stays as the author embedded it.
  *
@@ -12,7 +13,7 @@ import sharp from "sharp";
  * copies of this seal scored under 7 and everything else over 40, the gold
  * seal included. The reference is stored here rather than read from public/,
  * which deployed functions do not carry; scripts/seal.check.ts fails when it
- * no longer matches logo.png.
+ * no longer matches public/archive/sga-seal.png.
  */
 export const SEAL_FINGERPRINT =
     "/////////f3+////8/X4uMPUf5OycIOka4Gkh5m0t8LT8fP3/////P39/v7//////////f3+////vsjWWG+URV6HPluJZHmcaH2fS2OLMU19TGaQr73S/////f3+/////v7+////qLXJNFKBU2yVtsHS5ezy6O/16fD23un0pbvWQW2iKkp9nq3F/////v7+////uMPUNFGAcIep6O70+/7/8fb69vj6zeT1h67Pjqe7xNjpdIemQ1yFt8LT////+Pn6RGCPSGSS7PD19vn87PH26/H2////qcnke4+gzs/S9Pn93+buWXCWV3CX8fP3usXUL01+q7vQ/P//6/H27vT4////tsvhYaPeZ6XawM3Z7PD09/z+pbTKK0t9sr7Qipu2Q16J5evx8vf67/T49Pn8oLLCP2CJPmiYbZ/P2eXu+fr7////4+nvME5/fJCwcYWla3+e7PH27vP48/j7tr3HNVV7hZ67ztnk5+zw////sMDVbYiv0tznYXeaY3ugan+jWnKZ7/T4+/7/7/HynbPF1uf0////2tvc0dba2+TsSmSYAA9el6nFXHSaY3mfhpi0RWGM2uLr1t/rjqW+UnahoLLMiZ/AdoyrSl15X3qiNFePABhkZnulVm+Vg5azt8HSOleFboWrMleNPF+NkaTCq7vSxtLh3OTu6O/3/f//tMLXO1+UXnigQFqGr7zQ9vf5UmyVN1eJnK7B4ejv////+v7++Pv+9fj78fX56/H2+/3+4ObuM1WJSGSQ8fT3////r73SBC5yVXKf5Ovz+v3+8/f78fb68vf69vn8/v//3OXuPVuQABhkq7rQ/////f3+////kqbDACJoOFSFn7DI3OTt5+715+zz1t/qmavDMU2BAB5njaLA/////f3+/////f3+////t8PVPVqJJkV2NVF+O1mJUGmSNVF/KURzQFyItMHU/////f3+/////////////f3+////8/X4r73SeI2tWHKbXXeehZaxsL3R7/L3/////P39/v//////";

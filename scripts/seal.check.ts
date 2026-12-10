@@ -6,11 +6,11 @@ import { renderDocument } from "../lib/render";
 import { isSiteSeal, SEAL_FINGERPRINT, sealFingerprint } from "../lib/seal";
 
 async function main() {
-    const logo = readFileSync("public/logo.png");
+    const logo = readFileSync("public/archive/sga-seal.png");
 
-    // The stored fingerprint is the site's logo; replacing logo.png means regenerating it.
+    // The stored fingerprint is the archived SGA seal; replacing that file means regenerating it.
     assert.equal((await sealFingerprint(logo)).toString("base64"), SEAL_FINGERPRINT,
-        "SEAL_FINGERPRINT in lib/seal.ts no longer matches public/logo.png");
+        "SEAL_FINGERPRINT in lib/seal.ts no longer matches public/archive/sga-seal.png");
 
     // A letterhead embeds the seal small, recompressed and on a white page.
     const embedded = await sharp(logo).resize(174, 174).flatten({ background: "#ffffff" })

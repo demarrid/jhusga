@@ -1,6 +1,7 @@
 import type { DocumentRestatement as Restatement, SummaryCitation } from "@/server/documents";
 import { citedIndexes, splitCitedParts, truncateAtWord } from "@/lib/cite";
 import styles from "@/app/documents/document-detail.module.css";
+import AiNotice from "@/app/(components)/AiNotice";
 
 /**
  * The plain-language reading of a document, shown beside it.
@@ -67,6 +68,7 @@ export default function DocumentRestatement({
                 </div>
             )}
 
+            <AiNotice subject="This summary" />
         </div>
     );
 }

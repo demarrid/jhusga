@@ -1,5 +1,11 @@
 # Drive revision attribution
 
+> **Switched off.** Edit history is readable only with editor access to the
+> SGA's files, and the archive does not publish what it reads that way. The
+> sync skips revision imports and meeting cards credit the public file owner.
+> Only a deployment the SGA runs itself should set
+> `REVISION_HISTORY_ENABLED=true`; the rest of this page describes that mode.
+
 The archive's DOCX export contains document text, not Google Docs revision authors.
 OAuth revision metadata supplies last-editor names separately; retained revision
 exports supply text for comparison. An API key cannot read that history.

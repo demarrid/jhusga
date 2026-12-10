@@ -1,15 +1,15 @@
 # jhusga.org
 
-This repository contains the code for the **unofficial** website of the Student Government Association at the Johns Hopkins University. The open-source nature of this project is a commitment to transparency regarding informational flow as well as security and privacy. 
+This repository contains the code for an **unofficial**, independent archive of the Student Government Association at Johns Hopkins University. It is not run, reviewed or endorsed by the SGA or the University. The open-source nature of this project is a commitment to transparency regarding informational flow as well as security and privacy. 
 
-The official website, hosted on CampusGroups, is available here: [https://jhu.campusgroups.com/sga/home](https://jhu.campusgroups.com/sga/home). While it (usually) serves the main necessary functions an SGA website should have, CampusGroups is less corrigible than something self-hosted; hence, this repository.
+The official website, hosted on CampusGroups, is available here: [https://jhu.campusgroups.com/sga/home](https://jhu.campusgroups.com/sga/home). While it (usually) serves the main necessary functions an SGA website should have, CampusGroups is less corrigible than a site of its own; hence, this repository.
 
 The content below, as well as the vast majority of this repository's backend, was generated using Opus 5 and 6 Astra.
 
 ## Architecture
 
-For estimated minutes contributors from retained Google Drive history, see
-[personal OAuth setup and credit policy](docs/drive-revisions.md).
+Minutes are credited to the owner of the published file. Credits from Google
+Drive edit history are switched off; see [docs/drive-revisions.md](docs/drive-revisions.md).
 
 SGA governing documents live in Google Docs, inside a master folder that changes
 every year. Because legislation mutates by amendment, any claim this site makes

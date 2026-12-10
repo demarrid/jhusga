@@ -114,6 +114,26 @@
   margin: 0;
 }
 
+.disclaimer {
+  max-width: 62rem;
+  margin: 0 0 1.25rem;
+  color: #a9cbea;
+  font-size: 0.74rem;
+  line-height: 1.55;
+  letter-spacing: 0.02em;
+}
+
+.legal {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.4rem 1.2rem;
+}
+
+.legal a {
+  margin-left: 0;
+}
+
 @media (max-width: 720px) {
   .topline {
     flex-direction: column;

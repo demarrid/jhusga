@@ -16,16 +16,16 @@ import { billTitlePage, presentBill, ruledSignatureCards, type BillHeaderImage, 
  * scrolls here and the :target rule emphasises the passage -- no client JS.
  */
 /**
- * `passed` puts the seal on a bill's title page: the seal marks legislation
- * the Senate adopted, so a bill that has not passed shows none, even where
- * its author pasted one into the template. A passed bill typed without one
- * gets the site's own.
+ * `passed` shows the seal on a bill's title page, and only where the bill
+ * itself carries one: a bill that has not passed shows none, even where its
+ * author pasted one into the template, and the site never adds the SGA's seal
+ * to a document that lacks it. The seal is the SGA's mark, reproduced only as
+ * part of its own record (see /terms).
  */
 export default function DocumentViewer({ blocks, passed = false }: { blocks: Block[]; passed?: boolean }) {
     const bill = presentBill(blocks);
     blocks = bill.blocks;
-    const seals: BillHeaderImage[] = !passed ? [] : bill.images.length ? bill.images
-        : [{ src: "/logo.png", width: 128, height: 128, alt: "", inline: true, seal: true }];
+    const seals: BillHeaderImage[] = passed ? bill.images : [];
     // Some title pages export each centered line as a separate paragraph.
     // Group only the opening institutional title; preserve each run and ID.
     const title: Extract<Block, { kind: "paragraph" }>[] = [];
@@ -44,8 +44,8 @@ export default function DocumentViewer({ blocks, passed = false }: { blocks: Blo
             {bill.header.length > 0 && (
                 <header className={styles.billHeader}>
                     {seals.map((image, index) => image.seal
-                        // The site's own copy of the seal the letterhead embeds (lib/seal.ts).
-                        ? <Image key={index} src="/logo.png" alt="Seal of the Student Government Association at Johns Hopkins"
+                        // A clean copy of the seal the letterhead embeds (lib/seal.ts).
+                        ? <Image key={index} src="/archive/sga-seal.png" alt="Seal of the Student Government Association at Johns Hopkins"
                             width={128} height={128} className={styles.billSeal} />
                         // Any other seal, such as the older gold one, is kept as embedded.
                         // eslint-disable-next-line @next/next/no-img-element

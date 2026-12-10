@@ -10,10 +10,23 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 ## Archive evidence and request scope
 
-- Use Drive revision history for authorship only for published meeting minutes.
+- Do not publish anything read from Drive revision history (it needs editor
+  access to the SGA's files). Minutes are credited to the public file owner.
   Bill and resolution credits come from archived introducer/author/sponsor lines
   or collective signatures; do not request their revision histories or spend AI
   generation calls on their credit labels.
+
+## Compliance
+
+- Never use the SGA seal, JHU marks (shield, split H, blue jay, academic seal)
+  or the JHU/SGA name as the site's own logo or brand. The seal appears only
+  where an archived document itself carries it (public/archive/sga-seal.png).
+- Keep the "independent student publication" disclaimer in the footer and
+  label AI-written text with app/(components)/AiNotice.tsx.
+- Read SharePoint/OneDrive links anonymously only; never add JHU-tenant
+  credentials to resolve organisation-only shares.
+- When a feature starts storing or sending something new, update
+  app/privacy/page.tsx.
 - Prefer archived Bill Voting Records for explicit Senate passage status, with
   Senate minutes as the fallback when the register is blank or inconclusive.
   Committee recommendations and referral votes do not establish adoption.

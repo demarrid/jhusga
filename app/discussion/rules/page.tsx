@@ -63,7 +63,7 @@ export default function Rules() {
             <section className={styles.rule}>
                 <h2>Screening</h2>
                 <p>
-                    Submissions are screened
+                    Submissions are screened by an AI model, which is sent their text,
                     for malice (harassment, doxxing, etc.) and automated flooding. Anger,
                     rudeness, and contempt for the SGA are not on that list and
                     are not screened for.
