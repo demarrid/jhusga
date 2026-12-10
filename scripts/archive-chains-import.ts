@@ -53,7 +53,7 @@ async function main(){
     await recordDocumentVersion(tx,revision.id,null,'published');return d;
    });
    await indexDocumentPassages(document.id,p.content);
-   results.push({id:document.id,title:p.chain.title,date:p.chain.dateLabel,start:p.chain.start,end:p.chain.end,images:p.chain.files.length,flags:p.flags,quality:p.quality,url:'https://www.jhusga.org/documents/'+document.id});
+   results.push({id:document.id,title:p.chain.title,date:p.chain.dateLabel,start:p.chain.start,end:p.chain.end,images:p.chain.files.length,flags:p.flags,quality:p.quality,url:'https://sgaarchives.org/documents/'+document.id});
   }
   // Retire citations before deleting old scans, so cached generated answers cannot
   // continue to claim support from a removed document.

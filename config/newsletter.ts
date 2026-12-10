@@ -53,7 +53,7 @@ export const NEWSLETTER_ROUTINE_SEARCH_PHRASES = [
  */
 export const NEWSLETTER_USER_AGENT =
     process.env.NEWSLETTER_USER_AGENT ||
-    "jhusga-archive/1.0 (unofficial JHU SGA archive; +https://jhusga.org)";
+    "sgaarchives/1.0 (unofficial archive of the SGA at Johns Hopkins; +https://sgaarchives.org)";
 
 /**
  * How long to wait between requests, in milliseconds.

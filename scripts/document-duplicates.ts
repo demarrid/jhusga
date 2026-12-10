@@ -13,7 +13,7 @@ import path from "node:path";
 process.loadEnvFile(path.join(process.cwd(), ".env"));
 
 const OUT = path.join(process.cwd(), "docs/research/document-duplicates");
-const SITE = "https://www.jhusga.org/documents/";
+const SITE = "https://sgaarchives.org/documents/";
 
 async function main() {
     const { prisma } = await import("../lib/prisma");

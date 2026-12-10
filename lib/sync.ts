@@ -500,7 +500,8 @@ export async function recordDuplicates(): Promise<number> {
 export async function rebuildReferences(): Promise<number> {
     const [documents, slugs] = await Promise.all([
         prisma.document.findMany({ select: { id: true, driveFileId: true, content: true, duplicateOfId: true } }),
-        // A link typed as jhusga.org/documents/<slug>, current or retired.
+        // A link typed as sgaarchives.org/documents/<slug> (or the former
+        // jhusga.org), current or retired.
         prisma.documentSlug.findMany({ select: { slug: true, documentId: true } }),
     ]);
 

@@ -28,7 +28,7 @@ async function main(){
   if(unaccounted.length)failures.push(`${unaccounted.length} source files unaccounted for`);
   const live=[];
   for(const entry of [report[0],report[Math.floor(report.length/2)],report[report.length-1]]){
-   const url='https://www.jhusga.org/documents/'+entry.id;const response=await fetch(url);const html=await response.text();
+   const url='https://sgaarchives.org/documents/'+entry.id;const response=await fetch(url);const html=await response.text();
    const ok=response.status===200&&entry.sourceIds.some(id=>html.includes(id));live.push({title:entry.title,url,status:response.status,sourceLink:ok});
    if(!ok)failures.push('Live check failed: '+url);
   }

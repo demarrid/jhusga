@@ -106,7 +106,7 @@ export async function fetchAdministratorPage(raw: string, deadline: number): Pro
         if (timeout <= 0) return null;
         const response = await fetch(url, {
             redirect:"manual", signal:AbortSignal.timeout(timeout), cache:"no-store",
-            headers:{"user-agent":"JHUSGA-Archive/1.0 (public directory verification)","accept":"text/html,text/plain"},
+            headers:{"user-agent":"SGA-Archives/1.0 (public directory verification; +https://sgaarchives.org)","accept":"text/html,text/plain"},
         });
         if (response.status >= 300 && response.status < 400) {
             const location = response.headers.get("location");

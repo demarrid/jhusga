@@ -4,7 +4,7 @@ import { sendMail } from '../lib/resend';
 
 async function main() {
     const email = signInEmail('012345', 15);
-    assert.match(email.html!, /for <a[^>]+>jhusga\.org<\/a>/);
+    assert.match(email.html!, /for <a[^>]+>sgaarchives\.org<\/a>/);
     assert.match(email.html!, />012345<\/td>/);
     assert.match(email.text, /012345/);
     assert.match(email.html!, /expire in 15 minutes/);

@@ -36,7 +36,7 @@ export const SITE_TITLE =
  * the version as of the day written at its top.
  */
 export const UNOFFICIAL_NOTICE = {
-    title: "On the Unofficial Nature of jhusga.org",
+    title: "On the Unofficial Nature of sgaarchives.org",
     url: "/documents/02c03528-e7de-41a4-8fc1-e9a62bb22b57?version=latest",
 } as const;
 
@@ -55,7 +55,7 @@ export function siteUrl(): URL {
         process.env.NEXT_PUBLIC_SITE_URL ||
         (process.env.VERCEL_PROJECT_PRODUCTION_URL &&
             `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`) ||
-        "https://jhusga.org";
+        "https://sgaarchives.org";
     return new URL(configured);
 }
 

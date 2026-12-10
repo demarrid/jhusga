@@ -9,7 +9,7 @@ import { CORRECTIONS_EMAIL, CORRECTIONS_MAILTO } from "@/lib/site-contact";
 export const metadata: Metadata = pageMetadata({
     title: "Privacy",
     description:
-        "What jhusga.org collects, keeps and sends to other providers: aggregate " +
+        "What sgaarchives.org collects, keeps and sends to other providers: aggregate " +
         "metrics, abuse protection, forum sign-in, AI processing, and how to ask " +
         "for a correction or removal.",
     path: "/privacy",
@@ -27,7 +27,7 @@ export default function Privacy() {
         <div className={styles.content}><div className={styles.rulesList}>
         <section className={styles.rule}>
             <h2>Who runs this site</h2>
-            <p>jhusga.org is an independent, student-run site. It is not run, reviewed or endorsed by the Student Government Association or Johns Hopkins University, and neither is responsible for how it handles information. Questions about this page go to <a href={CORRECTIONS_MAILTO}>{CORRECTIONS_EMAIL}</a>.</p>
+            <p>sgaarchives.org is an independent, student-run site. It is not run, reviewed or endorsed by the Student Government Association or Johns Hopkins University, and neither is responsible for how it handles information. Questions about this page go to <a href={CORRECTIONS_MAILTO}>{CORRECTIONS_EMAIL}</a>.</p>
         </section>
         <section className={styles.rule}>
             <h2>Reading the site</h2>

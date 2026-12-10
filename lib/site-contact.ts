@@ -3,7 +3,7 @@
  * Published on the privacy, terms and document pages, so it must be an
  * address someone reads.
  */
-export const CORRECTIONS_EMAIL = "corrections@jhusga.org";
+export const CORRECTIONS_EMAIL = "corrections@sgaarchives.org";
 
 export const CORRECTIONS_MAILTO = `mailto:${CORRECTIONS_EMAIL}`;
 

@@ -1,7 +1,7 @@
 import type { Mail } from "@/lib/resend";
 
 const UNOFFICIAL_LINE =
-    "jhusga.org is an independent student site. This email is not from the Student " +
+    "sgaarchives.org is an independent student site. This email is not from the Student " +
     "Government Association or Johns Hopkins University.";
 
 /**
@@ -16,9 +16,9 @@ export function signInEmail(code: string, minutes: number): Omit<Mail, "to"> {
         throw new Error("Invalid sign-in email parameters");
     }
     return {
-        subject: `${code} is your jhusga.org sign-in code`,
+        subject: `${code} is your sgaarchives.org sign-in code`,
         text: [
-            `Your sign-in code for https://www.jhusga.org/ is ${code}.`,
+            `Your sign-in code for https://sgaarchives.org/ is ${code}.`,
             `It will expire in ${minutes} minutes.`,
             "",
             "Do not share this code with anyone.",
@@ -35,11 +35,11 @@ export function signInEmail(code: string, minutes: number): Omit<Mail, "to"> {
 <!--[if mso]><table role="presentation" width="520" cellpadding="0" cellspacing="0" border="0"><tr><td><![endif]-->
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:520px;background-color:#ffffff;border:1px solid #dbe4ed;border-top:4px solid #002d72;border-radius:6px;">
 <tr><td style="padding:28px 24px 0;">
-<p style="margin:0;color:#002d72;font-size:16px;font-weight:600;">Unofficial SGA Archive · jhusga.org</p>
+<p style="margin:0;color:#002d72;font-size:16px;font-weight:600;">Unofficial SGA Archive · sgaarchives.org</p>
 <h1 style="margin:12px 0 0;color:#002d72;font-family:'Source Serif 4',Georgia,serif;font-size:30px;line-height:1.2;font-weight:600;">Your sign-in code</h1>
 </td></tr>
 <tr><td style="padding:20px 24px 0;font-size:18px;line-height:1.6;">
-<p style="margin:0;">Your sign-in code for <a href="https://www.jhusga.org/" style="color:#164f87;text-decoration:underline;">jhusga.org</a> is:</p>
+<p style="margin:0;">Your sign-in code for <a href="https://sgaarchives.org/" style="color:#164f87;text-decoration:underline;">sgaarchives.org</a> is:</p>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-top:20px;">
 <tr><td align="center" style="padding:18px 12px;background-color:#eaf3fb;border:1px solid #b4c3d1;border-radius:4px;color:#002d72;font-family:Consolas,'Courier New',monospace;font-size:36px;font-weight:700;letter-spacing:6px;line-height:1.3;">${code}</td></tr>
 </table>

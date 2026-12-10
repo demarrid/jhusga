@@ -3,7 +3,7 @@ import type { NextConfig } from "next";
 import { DOCUMENT_ALIASES } from "./lib/document-path";
 
 const nextConfig: NextConfig = {
-  // jhusga.org/bylaws is the short form of /documents/bylaws, the edition in
+  // sgaarchives.org/bylaws is the short form of /documents/bylaws, the edition in
   // force (lib/document-path.ts). The mapping itself never changes, so the
   // redirect is permanent; the document behind the alias is what moves.
   redirects() {
@@ -21,6 +21,27 @@ const nextConfig: NextConfig = {
       {
         source: "/:path(.*)%5C",
         destination: "/:path",
+        permanent: true,
+      },
+      // The site moved from jhusga.org to sgaarchives.org. Old links keep
+      // working: every path and query goes to the same page on the new
+      // domain, and www goes to the bare domain.
+      {
+        source: "/:path*",
+        has: [{ type: "host", value: "(?:www\\.)?jhusga\\.org" }],
+        destination: "https://sgaarchives.org/:path*",
+        permanent: true,
+      },
+      {
+        source: "/:path*",
+        has: [{ type: "host", value: "www\\.sgaarchives\\.org" }],
+        destination: "https://sgaarchives.org/:path*",
+        permanent: true,
+      },
+      {
+        source: "/:path*",
+        has: [{ type: "host", value: "fun\\.jhusga\\.org" }],
+        destination: "https://fun.sgaarchives.org/:path*",
         permanent: true,
       },
     ];

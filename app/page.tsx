@@ -33,9 +33,9 @@ export default async function Home() {
         {/* A row of its own across the hero, above the title and the carousel. */}
         <a className={styles.noticeLink} href={UNOFFICIAL_NOTICE.url} target="_blank" rel="noopener noreferrer">
           <span>
-            {UNOFFICIAL_NOTICE.title.replace(/jhusga\.org$/, "")}
+            {UNOFFICIAL_NOTICE.title.replace(/sgaarchives\.org$/, "")}
             <span className={styles.noticeTail}>
-              <span className={styles.noticeDomain}>jhusga.org</span>
+              <span className={styles.noticeDomain}>sgaarchives.org</span>
               <span className={`${styles.arrow} ${styles.noticeArrow}`} aria-hidden="true">↗︎</span>
             </span>
           </span>

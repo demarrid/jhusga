@@ -258,7 +258,7 @@ padding:1rem 0;border-top:1px solid #ddd;align-items:start}img{max-width:100%;bo
 ul{padding-left:1.2rem}code{background:#f3f3f3;padding:0 .25rem}</style></head><body>
 <h1>Why each box: ${escapeHtml(doc.title)}</h1>
 <p class="sub">${boxes.length} boxes on ${new Set(boxes.map(b => b.page)).size} of ${pages.length} pages ·
-<a href="https://www.jhusga.org/documents/${doc.id}">document page</a> · <a href="https://www.jhusga.org/api/documents/${doc.id}/source">published redacted PDF</a></p>
+<a href="https://sgaarchives.org/documents/${doc.id}">document page</a> · <a href="https://sgaarchives.org/api/documents/${doc.id}/source">published redacted PDF</a></p>
 <ul><li>Pictures are cut from the published copy: the red outline marks the box being explained, and what is under it is already gone.</li>
 <li>Quoted lines are what the text layer or OCR read there, with the covered value as ▇▇▇ and other digits as #.</li>
 <li>Kinds: ${Object.entries(counts).map(([kind, count]) => `${escapeHtml(kind)} ${count}`).join(", ")}.</li></ul>

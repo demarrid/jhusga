@@ -95,8 +95,8 @@ async function main(){
  if(report.length%25===0){console.log(`${report.length}/${records.length} published/checked`);await writeFile(out('publish-progress.json'),JSON.stringify({processed:report.length,total:records.length,errors:report.filter(r=>r.status==='error').length}));}
  }}
  try{await Promise.all(Array.from({length:4},worker));await writeFile(out('publication-report.json'),JSON.stringify(report,null,2));const review=['# Full archive review','',`${report.length} documents processed; ${pending.length} pending or non-document entries. Flags are review leads, not privacy clearance.`, ''];
- for(const r of report.filter(r=>r.flags?.length||r.quality?.length||r.error)){review.push(`## [${r.title}](https://www.jhusga.org/documents/${r.id||''})`,'',`Sensitivity: ${r.flags?.join('; ')||'No automated flag'}.`,`Text/source review: ${r.quality?.join('; ')||r.error||'No additional issue'}.`,'');}
- if(duplicates.length)review.push('## Skipped as identical to existing documents','',...duplicates.map(d=>d.duplicateOf.startsWith('pending:')?`- ${d.title} → same text as "${d.duplicateTitle}" in this folder`:`- ${d.title} → [${d.duplicateTitle}](https://www.jhusga.org/documents/${d.duplicateOf})`),'');
+ for(const r of report.filter(r=>r.flags?.length||r.quality?.length||r.error)){review.push(`## [${r.title}](https://sgaarchives.org/documents/${r.id||''})`,'',`Sensitivity: ${r.flags?.join('; ')||'No automated flag'}.`,`Text/source review: ${r.quality?.join('; ')||r.error||'No additional issue'}.`,'');}
+ if(duplicates.length)review.push('## Skipped as identical to existing documents','',...duplicates.map(d=>d.duplicateOf.startsWith('pending:')?`- ${d.title} → same text as "${d.duplicateTitle}" in this folder`:`- ${d.title} → [${d.duplicateTitle}](https://sgaarchives.org/documents/${d.duplicateOf})`),'');
  await writeFile(out('ALL-REVIEW.md'),review.join('\n'));console.log({processed:report.length,pending:pending.length,errors:report.filter(r=>r.status==='error').length,flagged:report.filter(r=>r.flags?.length).length});
  }finally{await prisma.$disconnect();}
 }

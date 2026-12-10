@@ -167,18 +167,19 @@ export function extractDocumentLinks(markdown: string): DocumentLink[] {
 }
 
 /**
- * Links to this site's own document pages. `documentId` is the URL segment as
+ * Links to this site's own document pages, at sgaarchives.org or the former
+ * jhusga.org, which redirects to it. `documentId` is the URL segment as
  * written: a UUID, or a slug (current or retired) that callers resolve through
  * DocumentSlug; see lib/slugs.ts.
  */
 export function extractInternalDocumentLinks(markdown: string) {
     const links = linksFrom(markdown, "drive",
-        /https?:\/\/(?:www\.)?jhusga\.org\/documents\/[^\s<>)\]"'`]+/gi,
+        /https?:\/\/(?:www\.)?(?:sgaarchives|jhusga)\.org\/documents\/[^\s<>)\]"'`]+/gi,
         raw => {
             const cleaned = unescapeUrl(raw);
-            if (!/^(?:https?:\/\/(?:www\.)?jhusga\.org)?\/documents\//i.test(cleaned)) return null;
+            if (!/^(?:https?:\/\/(?:www\.)?(?:sgaarchives|jhusga)\.org)?\/documents\//i.test(cleaned)) return null;
             try {
-                const url = new URL(cleaned, "https://www.jhusga.org");
+                const url = new URL(cleaned, "https://sgaarchives.org");
                 return /^\/documents\/([0-9a-z]+(?:-[0-9a-z]+)*)\/?$/i.exec(url.pathname)?.[1].toLowerCase() ?? null;
             } catch { return null; }
         });

@@ -9,7 +9,7 @@ import { CORRECTIONS_EMAIL, CORRECTIONS_MAILTO, OFFICIAL_SGA_URL } from "@/lib/s
 export const metadata: Metadata = pageMetadata({
     title: "Terms, corrections and removal",
     description:
-        "jhusga.org is an independent, unofficial archive of the Student Government " +
+        "sgaarchives.org is an independent, unofficial archive of the Student Government " +
         "Association at Johns Hopkins. How to use it, what its AI-written text is, " +
         "and how to ask for a correction, a removal or a copyright review.",
     path: "/terms",
@@ -27,7 +27,7 @@ export default function Terms() {
         <div className={styles.content}><div className={styles.rulesList}>
         <section className={styles.rule} id="unofficial">
             <h2>An independent, unofficial site</h2>
-            <p>jhusga.org is an independent student publication. It is not run, reviewed, approved or endorsed by the Student Government Association or Johns Hopkins University, and it does not express the policies, positions or opinions of either. Its operators are solely responsible for its form and content. The SGA&apos;s official site is at <a href={OFFICIAL_SGA_URL} target="_blank" rel="noopener noreferrer">jhu.campusgroups.com/sga</a>.</p>
+            <p>sgaarchives.org is an independent student publication. It is not run, reviewed, approved or endorsed by the Student Government Association or Johns Hopkins University, and it does not express the policies, positions or opinions of either. Its operators are solely responsible for its form and content. The SGA&apos;s official site is at <a href={OFFICIAL_SGA_URL} target="_blank" rel="noopener noreferrer">jhu.campusgroups.com/sga</a>.</p>
             <p>The names of the SGA and the University appear here only to say whose public records the archive holds. Seals or logos appear only where they are part of an archived document.</p>
         </section>
         <section className={styles.rule} id="archive">

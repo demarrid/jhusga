@@ -62,7 +62,7 @@ export default function Footer() {
       {/* Johns Hopkins asks independent student publications to say this in
           a prominent place; the footer is on every page. */}
       <p className={styles.disclaimer}>
-        jhusga.org is an independent student publication. It is not run, reviewed,
+        sgaarchives.org is an independent student publication. It is not run, reviewed,
         approved or endorsed by the Student Government Association or Johns Hopkins
         University, and it does not express the policies, positions or opinions of
         either. Its operators are solely responsible for its content.
@@ -71,7 +71,7 @@ export default function Footer() {
       <div className={styles.finePrint}>
         <p>
           Student representation, legislation, and public records.{" "}
-          <a href="https://fun.jhusga.org">Bored?</a>
+          <a href="https://fun.sgaarchives.org">Bored?</a>
         </p>
         <nav className={styles.legal} aria-label="Site information">
           <ScrollTopLink href="/privacy">Privacy</ScrollTopLink>

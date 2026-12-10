@@ -24,6 +24,7 @@ console.log("extraction");
 const localId = "bafa7171-1f46-4c9e-aa2d-0990b4cc04e4";
 const localText = `[Bylaws](https://www.jhusga.org/documents/${localId}?returnTo=%2Fdocuments) and [again](/documents/${localId}#section)`;
 check("local archive URLs resolve and deduplicate by document ID", extractInternalDocumentLinks(localText).length === 1 && extractInternalDocumentLinks(localText)[0]?.documentId === localId);
+check("links to the current domain resolve too", extractInternalDocumentLinks(`[Bylaws](https://sgaarchives.org/documents/${localId})`)[0]?.documentId === localId);
 check("lookalike sites and non-document routes are excluded", extractInternalDocumentLinks(`[fake](https://www.jhusga.org.evil.example/documents/${localId}) https://www.jhusga.org/documents/${localId}/compare`).length === 0);
 check("local links enter the reference graph without external ingestion", resolveReferences([
     { id: "source", driveFileId: "source-file", content: localText },

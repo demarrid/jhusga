@@ -38,7 +38,7 @@ function from(): string {
     const address = process.env.RESEND_FROM;
     if (!address) {
         throw new Error(
-            'RESEND_FROM is not set; use a verified sender, e.g. "Unofficial SGA Archive <noreply@jhusga.org>"',
+            'RESEND_FROM is not set; use a verified sender, e.g. "Unofficial SGA Archive <noreply@sgaarchives.org>"',
         );
     }
     // Keep the verified mailbox from deployment config, but use one public name

@@ -1,4 +1,4 @@
-# jhusga.org
+# sgaarchives.org
 
 This repository contains the code for an **unofficial**, independent archive of the Student Government Association at Johns Hopkins University. It is not run, reviewed or endorsed by the SGA or the University. The open-source nature of this project is a commitment to transparency regarding informational flow as well as security and privacy. 
 
