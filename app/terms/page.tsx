@@ -45,11 +45,27 @@ export default function Terms() {
         </section>
         <section className={styles.rule} id="corrections">
             <h2>Corrections and removal</h2>
-            <p>Email <a href={CORRECTIONS_MAILTO}>{CORRECTIONS_EMAIL}</a> to report a wrong name match, a mistaken summary, personal information that should not be public, or to ask for your name or a document to be removed. Include the link to the page. Every request gets a reply, and accurate ones are acted on promptly. Personal information can be hidden while a request is reviewed.</p>
+            <p>The archive exists to keep the SGA&apos;s public record public. Accurate records stay up, including the names of the people they name, even when someone would prefer they did not.</p>
+            <p>Email <a href={CORRECTIONS_MAILTO}>{CORRECTIONS_EMAIL}</a> with a link to the page for any of these, which will be acted on:</p>
+            <ul>
+                <li><strong>Errors the site made.</strong> A wrong name match, a summary or timeline entry that misstates its source, or a wrong title or date is corrected. The archived document itself is not changed.</li>
+                <li><strong>Sensitive identifiers.</strong> Social Security, tax, bank and similar account numbers, dates of birth, and private home addresses and phone numbers are removed. Most are already removed automatically.</li>
+                <li><strong>Copyright notices</strong> that meet the requirements below.</li>
+                <li><strong>Court orders</strong> and other removals the law requires.</li>
+            </ul>
+            <p>A request to remove an accurate record, or a name from one, for any other reason will generally be declined. Forum posts are handled under the <Link href="/discussion/rules">forum rules</Link>.</p>
         </section>
         <section className={styles.rule} id="copyright">
             <h2>Copyright</h2>
-            <p>Archived documents belong to their authors. If you hold the rights to something here and object to how it is reproduced, email <a href={CORRECTIONS_MAILTO}>{CORRECTIONS_EMAIL}</a> with the work, the page it appears on, your contact details and a statement that you hold the rights. It will be removed or limited while the notice is reviewed.</p>
+            <p>Archived documents belong to their authors. To object to how a work is reproduced here, email <a href={CORRECTIONS_MAILTO}>{CORRECTIONS_EMAIL}</a> with all of the following:</p>
+            <ul>
+                <li>the work, and the page or pages where it appears;</li>
+                <li>your name, postal address, telephone number and email address;</li>
+                <li>a statement that you believe in good faith the use is not authorized by the owner, its agent or the law;</li>
+                <li>a statement, under penalty of perjury, that the notice is accurate and that you own the rights or may act for the owner; and</li>
+                <li>your physical or electronic signature.</li>
+            </ul>
+            <p>A complete notice leads to the material being removed. An incomplete one gets a reply saying what is missing.</p>
         </section>
         <section className={styles.rule} id="warranty">
             <h2>No warranty</h2>

@@ -242,7 +242,7 @@ export default async function Documents({
               // can include a namesake or miss a record; say so where it is used.
               <p className={styles.personNote}>
                 Names are matched to people automatically and can be wrong. To report a
-                wrong match or ask for a name to be removed, email{" "}
+                wrong match, email{" "}
                 <a href={CORRECTIONS_MAILTO}>{CORRECTIONS_EMAIL}</a>.
               </p>
             )}

@@ -57,7 +57,7 @@ export default function Privacy() {
         </section>
         <section className={styles.rule}>
             <h2>People named in the archive</h2>
-            <p>The archive reproduces SGA documents and articles about the SGA, so it names the people those records name. Names are matched to people automatically and can be wrong. Contact details on the Contact page are the published SGA addresses of officeholders. To correct a match, or to ask for your name or personal details to be removed, email <a href={CORRECTIONS_MAILTO}>{CORRECTIONS_EMAIL}</a>. Every request is reviewed. See <Link href="/terms#corrections">corrections and removal</Link>.</p>
+            <p>The archive reproduces SGA documents and articles about the SGA, so it names the people those records name, and accurate records stay up with those names. Names are matched to people automatically and can be wrong; a wrong match is corrected when reported to <a href={CORRECTIONS_MAILTO}>{CORRECTIONS_EMAIL}</a>. Sensitive identifiers such as Social Security and account numbers, dates of birth, and private home addresses and phone numbers are removed. Contact details on the Contact page are the published SGA addresses of officeholders. See <Link href="/terms#corrections">corrections and removal</Link>.</p>
         </section>
         <section className={styles.rule}>
             <h2>Other providers</h2>
