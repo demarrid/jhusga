@@ -379,6 +379,27 @@ export function countsAsSenateRecord(input: {
 }
 
 /**
+ * Senate minutes a member keeps in a "Senate Minutes" folder of their own.
+ *
+ * The carousel may show one while the Senate has filed no minutes of its own
+ * for that day, so a meeting is not missing for the days the official copy
+ * takes. It is never a Senate record: passage is still read only from the
+ * Senate's own minutes.
+ */
+export function isPersonalSenateMinutes(input: {
+    kind: string;
+    meetingRole: string;
+    title: string;
+    folderPath: string;
+}): boolean {
+    return input.kind === "minutes.senate"
+        && input.meetingRole === "minutes"
+        && !isCopyTitle(input.title)
+        && isPersonalMinutes(input.folderPath)
+        && /(?:^|\/)senate minutes\s*(?:\/|$)/i.test(input.folderPath);
+}
+
+/**
  * Calendar day in Baltimore, so a noon-UTC stored date stays on the day it names.
  *
  * Built from the named parts rather than a locale's date string. `en-CA` is

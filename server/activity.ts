@@ -20,10 +20,12 @@ import {
     contactCredit,
     collectiveResolutionAuthor,
     isHomepageHighlight,
+    calendarDay,
     chooseMeetings,
     countsAsOccurredMeeting,
     countsAsSenateRecord,
     hasOccurred,
+    isPersonalSenateMinutes,
     legislationLane,
     passedLegislation,
     recordedResolutionPassage,
@@ -55,7 +57,7 @@ import { canonicalPersonName } from "@/lib/names";
 // cache key on every request. Explicit dates remain useful for archive previews.
 const cachedRecentActivity = unstable_cache(
     () => loadRecentActivity(new Date()),
-    ["recent-activity-v5"],
+    ["recent-activity-v6"],
     { tags: [ARCHIVE_CACHE_TAG], revalidate: ARCHIVE_CACHE_SECONDS },
 );
 
@@ -232,12 +234,22 @@ async function loadRecentActivity(now: Date): Promise<{ lanes: ActivityLane[]; s
         grouped[laneId].push({when: when.getTime(), card});
     }
 
+    // A member's own Senate minutes stand in for a meeting only until the
+    // Senate files minutes of its own for that day.
+    const officialSenateDays = new Set(minutes.filter(countsAsSenateRecord).flatMap((document) => {
+        const when = activityDate(document);
+        return when ? [calendarDay(when)] : [];
+    }));
+
     const held = chooseMeetings(
         minutes.flatMap((document) => {
-            if (!countsAsOccurredMeeting(document) && document.driveFileId !== HOMEPAGE_MINUTES_SUBSTITUTE) return [];
+            const standIn = isPersonalSenateMinutes(document);
+            if (!countsAsOccurredMeeting(document) && !standIn
+                && document.driveFileId !== HOMEPAGE_MINUTES_SUBSTITUTE) return [];
             const entry = latestMinutesEntry(document, now);
             const when = entry?.when ?? activityDate(document);
             if (!when || !hasOccurred(when, now)) return [];
+            if (standIn && officialSenateDays.has(calendarDay(when))) return [];
             return [
                 {
                     ...document,

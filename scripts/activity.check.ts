@@ -19,6 +19,7 @@ import {
     chooseMeetings,
     countsAsSenateRecord,
     hasOccurred,
+    isPersonalSenateMinutes,
     legislationLane,
     passedLegislation,
     recordedResolutionPassage,
@@ -346,6 +347,18 @@ check(
         folderPath: official.folderPath,
     }),
 );
+const standIn = {
+    kind: "minutes.senate",
+    meetingRole: "minutes",
+    title: "Senate General Body Meeting — Minutes (12/08/26)",
+    folderPath: "05_Committees/Internal Affairs/Demarri's Folder/Senate Minutes",
+};
+check("a member's Senate Minutes folder can stand in for a meeting", isPersonalSenateMinutes(standIn));
+check("but it is never the senate record", !countsAsSenateRecord(standIn));
+check("official minutes are not a stand-in", !isPersonalSenateMinutes({ ...standIn, folderPath: "02_General Body Meetings/GBM MINUTES" }));
+check("other personal folders do not stand in", !isPersonalSenateMinutes({ ...standIn, folderPath: "05_Committees/Internal Affairs/Demarri's Folder/Emails" }));
+check("a personal agenda does not stand in", !isPersonalSenateMinutes({ ...standIn, meetingRole: "agenda" }));
+
 check(
     "an agenda is not a meeting that occurred",
     !countsAsSenateRecord({
