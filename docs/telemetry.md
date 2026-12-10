@@ -5,6 +5,14 @@ command applies the new migration. No deployment or live migration is performed
 by editing this repository. Local commands need the same flag to record their
 work. DATABASE_URL must point to the intended database.
 
+Counts are filed under the environment TELEMETRY_ENVIRONMENT names, or failing
+that VERCEL_ENV: production, preview, or local when neither is set. A
+deployment without VERCEL_ENV needs TELEMETRY_ENVIRONMENT=production, or its
+counts are filed as local and the default report leaves them out. Commands run
+with the same .env then count as production too, which they are when they use
+its database; their source is still "local". Some production counts from
+December 10, 2026 are under local, saved before the setting was added.
+
 Run from your computer, using the existing .env credentials:
 
     npm run metrics

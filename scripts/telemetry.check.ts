@@ -1,4 +1,4 @@
-import { metricBucketStart } from "../lib/telemetry-policy";
+import { metricBucketStart, metricEnvironment } from "../lib/telemetry-policy";
 import { MetricRetry, metricFailure, metricDiagnostics } from "../lib/telemetry-retry";
 import { POST } from "../app/api/metrics/reach/route";
 import assert from "node:assert/strict";
@@ -12,6 +12,12 @@ import { measureDatabase } from "../lib/telemetry";
 async function main() {
     assert.equal(metricBucketStart(new Date("2026-11-22T23:59:59.999Z")), "2026-11-22T23:45:00.000Z");
     assert.equal(metricBucketStart(new Date("2026-11-23T00:00:00Z")), "2026-11-23T00:00:00.000Z");
+    assert.equal(metricEnvironment({ VERCEL_ENV: "production" }), "production");
+    assert.equal(metricEnvironment({ VERCEL_ENV: "preview" }), "preview");
+    assert.equal(metricEnvironment({}), "local", "a machine that names no environment is local");
+    assert.equal(metricEnvironment({ TELEMETRY_ENVIRONMENT: "production" }), "production", "a deployment without VERCEL_ENV can name itself");
+    assert.equal(metricEnvironment({ TELEMETRY_ENVIRONMENT: "local", VERCEL_ENV: "production" }), "local", "the explicit name wins");
+    assert.equal(metricEnvironment({ TELEMETRY_ENVIRONMENT: "staging" }), "local", "only the three reported names are stored");
     assert.equal(metricBucketStart(new Date("2026-11-22T14:15:00Z")), "2026-11-22T14:15:00.000Z");
     const wrapped = { name: "PrismaClientKnownRequestError", code: "P2010",
         meta: { driverAdapterError: { cause: { originalCode: "42P01", message: "secret SQL" } } } };
