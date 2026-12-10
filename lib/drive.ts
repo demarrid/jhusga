@@ -774,20 +774,27 @@ export async function extractPdfText(bytes: Uint8Array): Promise<string> {
 /**
  * Download a Drive PDF and flatten it to the same stored text a Doc gets.
  *
- * Empty when Drive will not serve the file, or when the file has no text
- * layer. The caller still records the document; it just has no body.
+ * A PDF with no text layer (a scan, or a "Print To PDF" that drew its letters
+ * as outlines) is read with local OCR instead (lib/pdf-ocr.ts). Empty when
+ * Drive will not serve the file or nothing can be read from it; the caller
+ * still records the document, it just has no body.
  */
-export async function exportPdfAsText(fileId: string): Promise<string> {
+export async function exportPdfAsText(fileId: string, modifiedTime?: string): Promise<string> {
     const bytes = await downloadFile(fileId);
     if (!bytes) return "";
+    let text = "";
     try {
-        return await extractPdfText(bytes);
+        // pdf.js takes the buffer it is given, leaving `bytes` empty; OCR
+        // still needs them.
+        text = await extractPdfText(bytes.slice());
     } catch (cause) {
-        // A corrupt or image-only PDF is a fact about that file, not a
-        // reason to fail the rest of the walk.
-        if (cause instanceof Error) return "";
-        throw cause;
+        // A corrupt PDF is a fact about that file, not a reason to fail the
+        // rest of the walk.
+        if (!(cause instanceof Error)) throw cause;
     }
+    if (text.trim() || bytes.byteLength === 0) return text;
+    const { ocrPdfText } = await import("./pdf-ocr");
+    return ocrPdfText(bytes, { fileId, modifiedTime });
 }
 
 /**

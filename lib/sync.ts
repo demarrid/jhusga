@@ -5,6 +5,7 @@ import { recordDocumentVersion } from "@/lib/document-version-history";
 import { type AdministratorResult } from "@/lib/administrator-lookup";
 import { reconcileMeetingDates } from "@/lib/meeting-dates";
 import { createHash } from "node:crypto";
+import { pdfOcrSettled } from "@/lib/pdf-ocr";
 
 import { SESSION_NUMBER } from "@/config/sga";
 import { inferAccountFromDocuments, matchAccount } from "@/lib/accounts";
@@ -68,6 +69,9 @@ import { indexDocumentPassages } from "@/lib/search";
 function hashContent(content: string): string {
     return createHash("sha256").update(content).digest("hex");
 }
+
+/** A document stored with no text at all. */
+const EMPTY_CONTENT_HASH = hashContent("");
 
 export type SyncSummary = {
     syncRunId: string;
@@ -915,7 +919,7 @@ async function exportIngestible(file: WalkedFile): Promise<string | null> {
 
     if (file.mimeType === GOOGLE_SHEET_MIME) return exportSpreadsheetAsCsv(file.id);
     if (file.mimeType === GOOGLE_SLIDES_MIME) return exportPresentationAsText(file.id);
-    if (isPdfFile(file)) return exportPdfAsText(file.id);
+    if (isPdfFile(file)) return exportPdfAsText(file.id, file.modifiedTime ?? undefined);
     if (isDocxFile(file)) return exportDocxAsText(file.id);
     return exportDocumentAsMarkdown(file.id);
 }
@@ -989,7 +993,7 @@ export async function refreshUnchangedFiles(
             kind: true, folderPath: true, discoveredVia: true, lineageKey: true,
             driveCreatedTime: true, driveModifiedTime: true, anyoneCanEdit: true,
             driveOwnerName: true, driveOwnerEmail: true,
-            driveLastEditorName: true, driveLastEditorEmail: true,
+            driveLastEditorName: true, driveLastEditorEmail: true, contentHash: true,
         },
     });
     const byFile = new Map(existing.map(row => [row.driveFileId, row]));
@@ -997,6 +1001,8 @@ export async function refreshUnchangedFiles(
     for (const file of candidates) {
         const row = byFile.get(file.id);
         if (!row?.driveModifiedTime || row.driveModifiedTime.getTime() !== new Date(file.modifiedTime!).getTime()) continue;
+        // An empty PDF OCR has not tried yet goes on to ingestFile to be read.
+        if (row.contentHash === EMPTY_CONTENT_HASH && isPdfFile(file) && !pdfOcrSettled(file.id, file.modifiedTime ?? undefined)) continue;
         const metadata = driveMetadata(file, discoveredVia, row.kind);
         const unchanged = Object.entries(metadata).every(([key, value]) => {
             if (key === "lastSyncedAt" || value === undefined) return true;
@@ -1065,7 +1071,11 @@ export async function ingestFile(
     // Size screening no longer holds anything, so a revision it held is
     // re-read and published even though Drive has not touched the file.
     const screeningHold = existing?.reviewState === "held" && !isGoverning(existing.kind);
-    if (mtimeUnchanged && !options.force && !missingVotingTabs && !screeningHold) {
+    // A PDF stored empty, from before OCR could read one with no text layer,
+    // is read again once: lib/pdf-ocr.ts remembers each version it has tried.
+    const unreadPdf = !!existing && existing.contentHash === EMPTY_CONTENT_HASH && isPdfFile(file)
+        && !pdfOcrSettled(file.id, file.modifiedTime ?? undefined);
+    if (mtimeUnchanged && !options.force && !missingVotingTabs && !screeningHold && !unreadPdf) {
         await prisma.document.update({
             where: { id: existing.id },
             data: metadata,

@@ -9,6 +9,7 @@ import {
     isPdfFile,
 } from "../lib/drive";
 import { pdfItemsToText, repairPdfGlyphs, type PdfTextItem } from "../lib/pdf-text";
+import { ocrPagesToItems } from "../lib/pdf-ocr";
 import { renderDocument } from "../lib/render";
 
 let failures = 0;
@@ -235,6 +236,24 @@ async function main() {
         "an empty buffer yields no text",
         (await extractPdfText(new Uint8Array())) === "",
     );
+
+    // OCR of a "Print To PDF" page: boxes in points from the top-left corner.
+    const ocrLine = (top: number, x: number, text: string) =>
+        ({ text, confidence: 0.99, box: [x, top, x + text.length * 5, top + 15] as [number, number, number, number] });
+    const ocrText = pdfItemsToText(ocrPagesToItems([{
+        width: 612, height: 792, lines: [
+            ocrLine(72, 72, "Chair:"),
+            ocrLine(73, 110, "Veda Kommineni"),
+            ocrLine(100, 72, "Committee Accomplishments"),
+            ocrLine(160, 72, "Successfully advocated for the inclusion of two sides"),
+            ocrLine(178, 72, "with Char Mar meal swipes"),
+        ],
+    }]));
+    check("OCR boxes on one row read as one line", ocrText.startsWith("Chair: Veda Kommineni\n"), ocrText);
+    check("a wide gap between OCR lines is a paragraph break",
+        ocrText.includes("Committee Accomplishments\n\nSuccessfully"), ocrText);
+    check("OCR lines at the body's spacing stay together",
+        ocrText.includes("two sides\nwith Char Mar"), ocrText);
 
     console.log(failures === 0 ? "\nall checks passed" : `\n${failures} failure(s)`);
     process.exitCode = failures === 0 ? 0 : 1;
