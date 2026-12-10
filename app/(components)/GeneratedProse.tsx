@@ -1,5 +1,4 @@
 import type { Section } from "@/server/sections";
-import AiNotice from "@/app/(components)/AiNotice";
 import CitedProse from "@/app/(components)/CitedProse";
 
 import styles from "./GeneratedProse.module.css";
@@ -40,7 +39,6 @@ export default function GeneratedProse({
                 citations={section.citations}
                 bulleted={bulleted}
             />
-            <AiNotice subject="This section" />
         </div>
     );
 }

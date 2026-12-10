@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 
 import { getSections, type Section } from "@/server/sections";
+import AiNotice from "@/app/(components)/AiNotice";
 import GeneratedProse from "@/app/(components)/GeneratedProse";
 import { getSessionString } from "@/app/utils";
 import { SECTION_KEYS } from "@/lib/sections";
@@ -76,6 +77,8 @@ export default async function About() {
             <span>the SGA</span>
           </h1>
           <p>{ABOUT_INTRO}</p>
+          {/* One notice for the page: most of its sections are generated. */}
+          <AiNotice subject="Most of this page" />
         </div>
       </section>
 
