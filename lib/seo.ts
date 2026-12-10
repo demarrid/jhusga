@@ -28,11 +28,13 @@ export const SITE_TITLE =
 /**
  * The statement on why the site is unofficial, linked from the home page. It
  * is archived like a linked file (Drive 1do_bE6Ea1xd6FCEos1Lkb0YorTkqsWwNvT0vLBH5Cm4);
- * the UUID redirects to the document's slug once it has one.
+ * the UUID redirects to the document's slug once it has one, query intact.
+ * It is a living statement, so the link opens its latest text rather than
+ * the version as of the day written at its top.
  */
 export const UNOFFICIAL_NOTICE = {
     title: "On the Unofficial Nature of jhusga.org",
-    url: "/documents/02c03528-e7de-41a4-8fc1-e9a62bb22b57",
+    url: "/documents/02c03528-e7de-41a4-8fc1-e9a62bb22b57?version=latest",
 } as const;
 
 /** "%s" is the page's own title; the suffix keeps the site name in every tab and embed. */
