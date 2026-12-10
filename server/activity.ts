@@ -1,7 +1,9 @@
 import { reconcileMeetingDates, passageDateFitsDocument } from "@/lib/meeting-dates";
 import { hasUnverifiedMeetingDate, HOMEPAGE_MINUTES_SUBSTITUTE } from "@/config/document-corrections";
 import { unstable_cache } from "next/cache";
-import { ARCHIVE_CACHE_TAG, ARCHIVE_CACHE_SECONDS } from "@/lib/archive-cache";
+import {
+    ARCHIVE_CACHE_TAG, ARCHIVE_CACHE_SECONDS, DOCUMENT_CACHE_SECONDS, DOCUMENT_PAGES_TAG, PASSED_LEGISLATION_TAG,
+} from "@/lib/archive-cache";
 import { billVoteDecision, readBillVotingRecords, PREFERRED_VOTING_RECORD_FILE } from "@/lib/bill-votes";
 import { CONFIRMED_BILL_PASSAGE, CONFIRMED_RESOLUTION_PASSAGE, REVIEWED_PASSAGE_EVIDENCE } from "@/config/passage-evidence";
 import { LEGISLATION_EDITIONS } from "@/config/legislation-editions";
@@ -83,13 +85,20 @@ export async function getPassedLegislationIds(): Promise<string[]> {
     return cachedPassedLegislationIds();
 }
 
+/** Uncached, for lib/document-fingerprints.ts to compare between checks. */
+export async function loadPassedLegislationIds(): Promise<string[]> {
+    const { legislation, passedOn } = await loadPassage(new Date());
+    return legislation.filter(document => passedOn.has(document.driveFileId)).map(document => document.id);
+}
+
+// Read by document pages, so it lives as long as they do and carries their
+// tag. Under the archive's tag and hour, every bill and resolution page was
+// rendered again after each sync slice and every hour a crawler came by. The
+// page check expires PASSED_LEGISLATION_TAG when this list changes.
 const cachedPassedLegislationIds = unstable_cache(
-    async () => {
-        const { legislation, passedOn } = await loadPassage(new Date());
-        return legislation.filter(document => passedOn.has(document.driveFileId)).map(document => document.id);
-    },
-    ["passed-legislation-v1"],
-    { tags: [ARCHIVE_CACHE_TAG], revalidate: ARCHIVE_CACHE_SECONDS },
+    loadPassedLegislationIds,
+    ["passed-legislation-v2"],
+    { tags: [DOCUMENT_PAGES_TAG, PASSED_LEGISLATION_TAG], revalidate: DOCUMENT_CACHE_SECONDS },
 );
 
 /** The minutes and legislation, and when each piece of legislation passed. */

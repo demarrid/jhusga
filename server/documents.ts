@@ -11,6 +11,7 @@ import {
     ARCHIVE_CACHE_TAG,
     DOCUMENT_CACHE_SECONDS,
     DOCUMENT_PAGES_TAG,
+    documentAddressTag,
     documentCacheTags,
 } from "@/lib/archive-cache";
 import { SESSION_NUMBER } from "@/config/sga";
@@ -1276,13 +1277,15 @@ async function loadDocumentAddress(segment: string): Promise<DocumentAddress | n
     return keptAddress(claim?.document);
 }
 
-const cachedDocumentAddress = unstable_cache(
+// Built per call so the entry, and the page rendered at this address, carries
+// the address's own tag: the page check (lib/archive-cache.ts) expires an
+// address when a slug, an alias or a folded copy moves it, or when a document
+// first appears at it, rather than every document page.
+// v5: a filed copy resolves to the copy kept. v6: per-address tags.
+const cachedDocumentAddress = (segment: string) => unstable_cache(
     loadDocumentAddress,
-    // v5: a filed copy resolves to the copy kept. Keyed by address, not
-    // document, so a sync run expiring every document page is what moves a
-    // slug, an alias or a copy.
-    ["document-address-v5"],
-    { tags: [DOCUMENT_PAGES_TAG], revalidate: DOCUMENT_CACHE_SECONDS },
+    ["document-address-v6"],
+    { tags: [DOCUMENT_PAGES_TAG, documentAddressTag(segment)], revalidate: DOCUMENT_CACHE_SECONDS },
 );
 
 /**
@@ -1294,7 +1297,7 @@ const cachedDocumentAddress = unstable_cache(
 export async function resolveDocumentAddress(segment: string): Promise<(DocumentAddress & { canonical: string }) | null> {
     if (demoModeEnabled()) return { id: segment, slug: null, canonical: segment };
     const lowered = segment.toLowerCase();
-    const address = await cachedDocumentAddress(lowered);
+    const address = await cachedDocumentAddress(lowered)(lowered);
     if (!address) return null;
     return { ...address, canonical: isDocumentAlias(lowered) ? lowered : address.slug ?? address.id };
 }

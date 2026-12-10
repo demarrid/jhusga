@@ -44,7 +44,7 @@ export async function GET(request: Request) {
         try {
             outcome = await continueSyncRun(runId, origin);
         } finally {
-            invalidateAfterSyncSlice(outcome);
+            await invalidateAfterSyncSlice(outcome);
         }
     });
 

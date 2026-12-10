@@ -1,3 +1,4 @@
+import { unstable_cache } from "next/cache";
 import { cache } from "react";
 
 import {
@@ -8,6 +9,7 @@ import {
     type HistoryOutcome,
     type HistoryTopicDefinition,
 } from "@/config/history";
+import { ARCHIVE_CACHE_SECONDS, ARCHIVE_CACHE_TAG } from "@/lib/archive-cache";
 import { demoModeEnabled } from "@/lib/data-mode";
 import { demoHistoryTimeline, demoHistoryTopics } from "@/lib/demo-data";
 import { prisma } from "@/lib/prisma";
@@ -68,9 +70,34 @@ function normaliseStatus(status: string | undefined): SectionStatus {
     return status === "fresh" || status === "stale" || status === "failed" ? status : "empty";
 }
 
+/*
+ * Timelines are written offline (lib/history-generate.ts) and cite documents
+ * by title, so their reads live under the archive's tag and hour like the
+ * other archive-derived lists. /history/[slug] renders on every request, to
+ * read `?event=` for its preview, and was five queries a view without this.
+ * The cache stores JSON, so Dates are rebuilt on the way out.
+ */
+const date = (value: Date | string | null) => value === null ? null : new Date(value);
+
 export async function getHistoryTopics(): Promise<HistoryTopicSummary[]> {
     if (demoModeEnabled()) return demoHistoryTopics();
+    return (await cachedHistoryTopics()).map((summary) => ({
+        ...summary,
+        // From config, not the cache's JSON copy of it.
+        topic: historyTopic(summary.topic.slug) ?? summary.topic,
+        generatedAt: date(summary.generatedAt),
+        firstAt: date(summary.firstAt),
+        lastAt: date(summary.lastAt),
+    }));
+}
 
+const cachedHistoryTopics = unstable_cache(
+    () => loadHistoryTopics(),
+    ["history-topics-v1"],
+    { tags: [ARCHIVE_CACHE_TAG], revalidate: ARCHIVE_CACHE_SECONDS },
+);
+
+async function loadHistoryTopics(): Promise<HistoryTopicSummary[]> {
     const rows = await prisma.historyTopic.findMany({
         where: { slug: { in: HISTORY_TOPICS.map((topic) => topic.slug) } },
         select: { id: true, slug: true, status: true, generatedAt: true },
@@ -117,6 +144,27 @@ export const getHistoryTimeline = cache(async (slug: string): Promise<HistoryTim
     const topic = historyTopic(slug);
     if (!topic) return null;
     if (demoModeEnabled()) return demoHistoryTimeline(topic);
+    const timeline = await cachedHistoryTimeline(slug);
+    if (!timeline) return null;
+    return {
+        ...timeline,
+        topic,
+        generatedAt: date(timeline.generatedAt),
+        events: timeline.events.map((event) => ({
+            ...event, occurredAt: date(event.occurredAt), endedAt: date(event.endedAt),
+        })),
+    };
+});
+
+const cachedHistoryTimeline = unstable_cache(
+    (slug: string) => loadHistoryTimeline(slug),
+    ["history-timeline-v1"],
+    { tags: [ARCHIVE_CACHE_TAG], revalidate: ARCHIVE_CACHE_SECONDS },
+);
+
+async function loadHistoryTimeline(slug: string): Promise<HistoryTimeline | null> {
+    const topic = historyTopic(slug);
+    if (!topic) return null;
 
     const row = await prisma.historyTopic.findUnique({
         where: { slug },
@@ -194,4 +242,4 @@ export const getHistoryTimeline = cache(async (slug: string): Promise<HistoryTim
         events,
         documentCount: documents.size,
     };
-});
+}

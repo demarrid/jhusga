@@ -33,7 +33,7 @@ export async function POST(request: Request) {
         try {
             outcome = await continueSyncRun(runId, origin);
         } finally {
-            invalidateAfterSyncSlice(outcome);
+            await invalidateAfterSyncSlice(outcome);
         }
     });
 

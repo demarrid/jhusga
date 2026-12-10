@@ -1,6 +1,8 @@
 'use server'
 
-import { revalidatePath } from "next/cache";
+import { revalidatePath, revalidateTag, unstable_cache } from "next/cache";
+
+import { FORUM_CACHE_SECONDS, FORUM_CACHE_TAG } from "@/lib/archive-cache";
 
 import {
     BODY_MAX_CHARS,
@@ -102,7 +104,24 @@ export async function getCategories(): Promise<
 > {
     if (demoModeEnabled()) return demoForumCategories();
     await ensureCategories();
+    return cachedCategories();
+}
 
+/*
+ * The listing's reads are cached under FORUM_CACHE_TAG. /discussion has to
+ * render on every request, since it shows who is signed in, and it was five
+ * queries a view, crawlers included. Every write in this file expires the
+ * tag; the hour covers changes made elsewhere, such as a merged name.
+ */
+const cachedCategories = unstable_cache(
+    () => loadCategories(),
+    ["forum-categories-v1"],
+    { tags: [FORUM_CACHE_TAG], revalidate: FORUM_CACHE_SECONDS },
+);
+
+async function loadCategories(): Promise<
+    { slug: string; name: string; description: string; count: number }[]
+> {
     const counts = await prisma.forumPost.groupBy({
         by: ["categoryId"],
         _count: { categoryId: true },
@@ -161,6 +180,18 @@ export async function getPosts(
     categorySlug?: string,
 ): Promise<ForumPostSummary[]> {
     if (demoModeEnabled()) return demoForumPosts(categorySlug);
+    const posts = await cachedPosts(categorySlug ?? "");
+    // The cache stores JSON, which turns Dates into strings.
+    return posts.map((post) => ({ ...post, createdAt: new Date(post.createdAt) }));
+}
+
+const cachedPosts = unstable_cache(
+    (categorySlug: string) => loadPosts(categorySlug || undefined),
+    ["forum-posts-v1"],
+    { tags: [FORUM_CACHE_TAG], revalidate: FORUM_CACHE_SECONDS },
+);
+
+async function loadPosts(categorySlug?: string): Promise<ForumPostSummary[]> {
     const posts = await prisma.forumPost.findMany({
         where: {
             // Held by screening and not yet looked at, so it is not put in
@@ -411,6 +442,7 @@ export async function createPost(input: {
 
     if (held) await logHold("post", post.id, screen.reason);
 
+    revalidateTag(FORUM_CACHE_TAG, { expire: 0 });
     revalidatePath("/discussion");
     revalidatePath("/discussion/moderation");
 
@@ -509,6 +541,8 @@ export async function createReply(input: {
 
     if (held) await logHold("reply", reply.id, screen.reason);
 
+    // The listing counts replies.
+    revalidateTag(FORUM_CACHE_TAG, { expire: 0 });
     revalidatePath(`/discussion/${post.id}`);
     revalidatePath("/discussion/moderation");
 
@@ -607,6 +641,7 @@ export async function moderate(input: {
 
     // The whole subtree: a reply's id is not a route, so revalidating the
     // thread it belongs to would mean fetching its parent just to name a path.
+    revalidateTag(FORUM_CACHE_TAG, { expire: 0 });
     revalidatePath("/discussion", "layout");
 
     return { ok: true, notice: "Done, and logged." };

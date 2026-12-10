@@ -16,7 +16,7 @@ import { DocumentPageBody, documentMetadata } from "../../../document-page";
  * A version ID that is not this document's renders the 404 page.
  */
 // DOCUMENT_CACHE_SECONDS; a segment config has to be a literal.
-export const revalidate = 86400;
+export const revalidate = 2592000;
 
 // Nothing is prerendered at build; each view is rendered on its first visit.
 export async function generateStaticParams(): Promise<Array<{ versionId: string; mode: string }>> {

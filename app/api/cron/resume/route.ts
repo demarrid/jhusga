@@ -1,11 +1,12 @@
 import { after } from "next/server";
 
-import { invalidateAfterSyncSlice } from "@/lib/archive-cache";
+import { expireChangedDocumentPages, invalidateAfterSyncSlice } from "@/lib/archive-cache";
 import { hasCronSecret } from "@/lib/cron-auth";
 import { continueSyncRun, stalledSyncRun } from "@/lib/sync-run";
 
 /**
- * Picks up a run whose hand-off was lost, and does nothing else.
+ * Picks up a run whose hand-off was lost. With none to pick up, checks which
+ * document pages changed since the last check (lib/archive-cache.ts).
  *
  * A run hands itself from slice to slice by calling /api/sync/continue, and
  * Vercel's recursion protection cuts that chain off with HTTP 508 after a few
@@ -33,7 +34,11 @@ export async function GET(request: Request) {
 
     const run = await stalledSyncRun();
     if (!run) {
-        return Response.json({ ok: true, message: "No stalled sync to resume." });
+        // Document pages live for a month and are expired only when what they
+        // show changes. Changes made outside a sync run -- CLI corrections,
+        // imports, a newsletter article linking in -- are found here, hourly.
+        after(async () => { await expireChangedDocumentPages(); });
+        return Response.json({ ok: true, message: "No stalled sync to resume; checking document pages." });
     }
 
     const origin = new URL(request.url).origin;
@@ -42,7 +47,7 @@ export async function GET(request: Request) {
         try {
             outcome = await continueSyncRun(run.id, origin);
         } finally {
-            invalidateAfterSyncSlice(outcome);
+            await invalidateAfterSyncSlice(outcome);
         }
     });
 

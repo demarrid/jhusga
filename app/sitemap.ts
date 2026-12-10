@@ -1,5 +1,7 @@
 import type { MetadataRoute } from "next";
+import { unstable_cache } from "next/cache";
 
+import { ARCHIVE_CACHE_SECONDS, ARCHIVE_CACHE_TAG, FORUM_CACHE_TAG } from "@/lib/archive-cache";
 import { getDocuments } from "@/server/documents";
 import { documentPath } from "@/lib/document-path";
 import { getHistoryTopics } from "@/server/history";
@@ -17,22 +19,38 @@ import { siteUrl } from "@/lib/seo";
  */
 export const dynamic = "force-dynamic";
 
+// Crawlers fetch this often, and each fetch was four queries over the whole
+// archive. It follows the archive and the forum, so it expires with either.
+const cachedEntries = unstable_cache(
+    async () => Promise.all([
+        // A filed copy redirects to the copy kept, so it is not a page of its own.
+        prisma.document.findMany({ where: { duplicateOfId: null }, select: { id: true, slug: true, driveModifiedTime: true } }),
+        prisma.forumPost.findMany({
+            where: { hiddenAt: null, NOT: { hiddenBy: "screen" } },
+            orderBy: { createdAt: "desc" },
+            take: 100,
+            select: { id: true, createdAt: true },
+        }),
+    ]),
+    ["sitemap-entries-v1"],
+    { tags: [ARCHIVE_CACHE_TAG, FORUM_CACHE_TAG], revalidate: ARCHIVE_CACHE_SECONDS },
+);
+
+async function entries() {
+    if (demoModeEnabled()) {
+        return Promise.all([getDocuments({ session: "all" }), getPosts().then(posts => posts.filter(post => !post.hidden))]);
+    }
+    // The cache stores JSON, which turns Dates into strings.
+    const date = (value: Date | string | null) => value === null ? null : new Date(value);
+    const [documents, posts] = await cachedEntries();
+    return [
+        documents.map((document) => ({ ...document, driveModifiedTime: date(document.driveModifiedTime) })),
+        posts.map((post) => ({ ...post, createdAt: new Date(post.createdAt) })),
+    ] as const;
+}
+
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-    const [documents, posts, historyTopics] = await Promise.all([
-        demoModeEnabled()
-            ? getDocuments({ session: "all" })
-            // A filed copy redirects to the copy kept, so it is not a page of its own.
-            : prisma.document.findMany({ where: { duplicateOfId: null }, select: { id: true, slug: true, driveModifiedTime: true } }),
-        demoModeEnabled()
-            ? getPosts().then(posts => posts.filter(post => !post.hidden))
-            : prisma.forumPost.findMany({
-                where: { hiddenAt: null, NOT: { hiddenBy: "screen" } },
-                orderBy: { createdAt: "desc" },
-                take: 100,
-                select: { id: true, createdAt: true },
-            }),
-        getHistoryTopics(),
-    ]);
+    const [[documents, posts], historyTopics] = await Promise.all([entries(), getHistoryTopics()]);
     // A timeline changes when it is recomputed, so that is its modification date.
     const historyUpdated = historyTopics
         .map((summary) => summary.generatedAt?.getTime() ?? 0)

@@ -9,9 +9,10 @@ import { DocumentPageBody, documentMetadata } from "./document-page";
  * The latest version of a document, cached (ISR) so repeat visits and crawlers
  * are served without rendering. Its data reads carry this document's tags, not
  * the archive's (lib/archive-cache.ts): a visit refresh that changes the
- * document expires it, and so does the end of every sync run. The day-long
- * lifetime only bounds how stale it can get after CLI changes; at an hour,
- * crawlers walking the archive rendered nearly every page they reached.
+ * document expires it, and so does a sync run or the hourly page check that
+ * finds what it shows has changed. The month-long lifetime is only a backstop
+ * for what that check misses; at an hour, and then a day, crawlers walking the
+ * archive rendered nearly every page they reached.
  *
  * `?version=` and `?diff=` URLs are rewritten to ./version/[versionId]/[mode]
  * by proxy.ts, which is cached the same way.
@@ -21,7 +22,7 @@ import { DocumentPageBody, documentMetadata } from "./document-page";
  * at it: its UUID and any slug an earlier title gave it redirect there.
  */
 // DOCUMENT_CACHE_SECONDS, which the reads use too; a segment config has to be a literal.
-export const revalidate = 86400;
+export const revalidate = 2592000;
 
 // Nothing is prerendered at build; each document is rendered on its first visit.
 export async function generateStaticParams(): Promise<Array<{ documentId: string }>> {
