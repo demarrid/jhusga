@@ -125,7 +125,7 @@ function TopicCard({ summary, index }: { summary: HistoryTopicSummary; index: nu
             </div>
             <div className={styles.topicAside}>
                 {perYear.length > 1 && <Sparkline perYear={perYear} />}
-                <span className={styles.topicArrow} aria-hidden="true">↗</span>
+                <span className={styles.topicArrow} aria-hidden="true">↗︎</span>
             </div>
         </li>
     );

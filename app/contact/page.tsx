@@ -227,7 +227,7 @@ function FinanceYourClub() {
 
         <a className={styles.guideLink} href={FUNDING_GUIDE_URL} target="_blank" rel="noreferrer">
           <span>Open the funding request guide</span>
-          <span aria-hidden="true">↗</span>
+          <span aria-hidden="true">↗︎</span>
         </a>
 
         <p className={styles.financeContact}>

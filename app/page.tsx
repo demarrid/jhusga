@@ -36,7 +36,7 @@ export default async function Home() {
             {UNOFFICIAL_NOTICE.title.replace(/jhusga\.org$/, "")}
             <span className={styles.noticeTail}>
               <span className={styles.noticeDomain}>jhusga.org</span>
-              <span className={`${styles.arrow} ${styles.noticeArrow}`} aria-hidden="true">↗</span>
+              <span className={`${styles.arrow} ${styles.noticeArrow}`} aria-hidden="true">↗︎</span>
             </span>
           </span>
         </a>
@@ -51,7 +51,7 @@ export default async function Home() {
           {/* This prompt is an invitation to ask the archive, not browse it. */}
           <Link className={styles.primaryLink} href="/documents?mode=ask" prefetch={false} target="_blank" rel="noopener noreferrer">
             <span>See what happened this week</span>
-            <span className={styles.arrow} aria-hidden="true">↗</span>
+            <span className={styles.arrow} aria-hidden="true">↗︎</span>
           </Link>
         </div>
         {activity.length > 0 && <RecentCarousel lanes={activity} />}
@@ -90,7 +90,7 @@ export default async function Home() {
           <li>
             <Link href="/documents" prefetch={false} target="_blank" rel="noopener noreferrer">
               <span className={styles.quickLinkName}>Documents</span>
-              <span className={styles.arrow} aria-hidden="true">↗</span>
+              <span className={styles.arrow} aria-hidden="true">↗︎</span>
               <span className={styles.quickLinkNote}>
                 Legislation, meeting minutes, and the governing documents of the
                 SGA, searchable in full.
@@ -100,7 +100,7 @@ export default async function Home() {
           <li>
             <Link href="/contact#funding" target="_blank" rel="noopener noreferrer">
               <span className={styles.quickLinkName}>RSO Funding</span>
-              <span className={styles.arrow} aria-hidden="true">↗</span>
+              <span className={styles.arrow} aria-hidden="true">↗︎</span>
               <span className={styles.quickLinkNote}>
                 How a Registered Student Organization (RSO) can request funding from SGA.
               </span>
@@ -109,7 +109,7 @@ export default async function Home() {
           <li>
             <Link href="/discussion" prefetch={false} target="_blank" rel="noopener noreferrer">
               <span className={styles.quickLinkName}>Discussion</span>
-              <span className={styles.arrow} aria-hidden="true">↗</span>
+              <span className={styles.arrow} aria-hidden="true">↗︎</span>
               <span className={styles.quickLinkNote}>
                 Bring issues to the Student Body and to the Senators who vote
                 on it.

@@ -339,7 +339,7 @@ function DocumentCard({
                 href={documentPath(document)}
                 aria-label={`Open ${document.title}`}
             >
-                ↗
+                ↗︎
             </DocumentSearchLink>
         </li>
     );

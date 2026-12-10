@@ -247,12 +247,12 @@ export async function DocumentPageBody({ documentId, version, comparing = false 
                   */}
                 {document.sourceAccess.mode === "original" && (
                     <a href={document.source} target="_blank" rel="noreferrer">
-                        {originalLabel(document.source)}{isSecondaryKind(document.kind) ? "" : " (latest source)"} ↗
+                        {originalLabel(document.source)}{isSecondaryKind(document.kind) ? "" : " (latest source)"} ↗︎
                     </a>
                 )}
                 {document.sourceAccess.mode === "redacted" && (
                     <a href={document.source} target="_blank" rel="noreferrer">
-                        Open source (personal details blacked out) ↗
+                        Open source (personal details blacked out) ↗︎
                     </a>
                 )}
                 {document.sourceAccess.mode === "withheld" && (
@@ -370,7 +370,7 @@ export async function DocumentPageBody({ documentId, version, comparing = false 
                                     <summary>
                                         <h2 id="document-sections">Sections{agendas.map((agenda, index) => (
                                             <Link key={agenda.id} className={styles.sectionAgendaLink} href={documentPath(agenda)} target="_blank" rel="noopener noreferrer">
-                                                {` (Agenda${agendas.length > 1 ? ` ${index + 1}` : ""} ↗)`}
+                                                {` (Agenda${agendas.length > 1 ? ` ${index + 1}` : ""} ↗︎)`}
                                             </Link>
                                         ))}</h2>
                                     </summary>
