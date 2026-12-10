@@ -42,8 +42,10 @@ export default async function Home() {
         </a>
 
         <div className={styles.copy}>
+          {/* The heading names whose records these are, so it says first that
+              this is an unofficial archive of them, not the SGA's own page. */}
           <h1 className={styles.title}>
-            <span className={styles.session}>The 114th</span>
+            <span className={styles.session}>Unofficial archive · The 114th</span>
             <span>Student Government Association</span>
             <span className={styles.university}>at Johns Hopkins University</span>
           </h1>
