@@ -33,10 +33,12 @@ export const SITE_TITLE =
  * is archived like a linked file (Drive 1do_bE6Ea1xd6FCEos1Lkb0YorTkqsWwNvT0vLBH5Cm4);
  * the UUID redirects to the document's slug once it has one, query intact.
  * It is a living statement, so the link opens its latest text rather than
- * the version as of the day written at its top.
+ * the version as of the day written at its top. The title is the archived
+ * document's own, written when the site was at jhusga.org; it is a record,
+ * so it is not renamed for the move to sgaarchives.org.
  */
 export const UNOFFICIAL_NOTICE = {
-    title: "On the Unofficial Nature of sgaarchives.org",
+    title: "On the Unofficial Nature of jhusga.org",
     url: "/documents/02c03528-e7de-41a4-8fc1-e9a62bb22b57?version=latest",
 } as const;
 
