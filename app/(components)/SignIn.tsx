@@ -55,7 +55,7 @@ export default function SignIn({ next }: { next?: string }) {
     return (
         <section className={styles.signIn}>
             <p>
-                A Hopkins address ({ALLOWED_EMAIL_DOMAINS.join(", ")}) is sent a
+                A university address ({ALLOWED_EMAIL_DOMAINS.join(", ")}) is sent a
                 one-time code; it is stored only as a one-way hash, and
                 nothing posted afterward is attached to it.
             </p>
@@ -73,7 +73,7 @@ export default function SignIn({ next }: { next?: string }) {
                         value={email}
                         autoComplete="email"
                         placeholder="jdoe1@jh.edu"
-                        aria-label="Your Hopkins email address"
+                        aria-label="Your university email address"
                         className={styles.input}
                         onChange={(event) => setEmail(event.target.value)}
                     />

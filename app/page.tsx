@@ -9,7 +9,7 @@ import { UNOFFICIAL_NOTICE, pageMetadata } from "@/lib/seo";
 
 /** The same paragraph the page opens with under "About the SGA". */
 const ABOUT_THE_SGA =
-  "The Student Government Association (SGA) at Johns Hopkins University is the " +
+  "The Student Government Association (SGA) is the " +
   "primary representative body of undergraduate students. It is a student-run " +
   "organization that is responsible for representing the interests of the " +
   "student body to the University's administration.";
@@ -47,7 +47,6 @@ export default async function Home() {
           <h1 className={styles.title}>
             <span className={styles.session}>Unofficial archive · The 114th</span>
             <span>Student Government Association</span>
-            <span className={styles.university}>at Johns Hopkins University</span>
           </h1>
 
           {/* This prompt is an invitation to ask the archive, not browse it. */}

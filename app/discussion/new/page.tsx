@@ -15,7 +15,7 @@ export const metadata: Metadata = pageMetadata({
     title: "Start a thread",
     description:
         "Start an anonymous thread on the SGA discussion forum. Requires signing in " +
-        "with a Hopkins address; nothing stored links the post back to you.",
+        "with a university address; nothing stored links the post back to you.",
     path: "/discussion/new",
     noIndex: true,
 });
@@ -34,7 +34,7 @@ export default async function NewPost() {
             <p className={styles.proseIntro}>
                 {viewer.affiliateId
                     ? "Anonymous unless you tick the box below. Nothing is stored linking this to you unless you do."
-                    : "This will be anonymous. Your session records that somebody at Hopkins is signed in, not who, and the post carries no author at all."}{" "}
+                    : "This will be anonymous. Your session records that somebody with a university address is signed in, not who, and the post carries no author at all."}{" "}
                 <Link className={styles.inlineLink} href="/discussion/rules">
                     The rules
                 </Link>{" "}

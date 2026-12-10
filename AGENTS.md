@@ -21,6 +21,14 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 - Never use the SGA seal, JHU marks (shield, split H, blue jay, academic seal)
   or the JHU/SGA name as the site's own logo or brand. The seal appears only
   where an archived document itself carries it (public/archive/sga-seal.png).
+- The site's own words (titles, descriptions, headings, page text, emails,
+  crawler user agents) do not name the University: no "Johns Hopkins",
+  "Hopkins" or "JHU". JHU's name policy requires prior approval for that, and
+  none has been granted. Say "the Student Government Association" or "a
+  university email address" instead. The exceptions are the disclaimers that
+  say the site is not run or endorsed by the University, and archived records
+  and quotations, which keep their own wording. The site's domain is
+  sgaarchives.org.
 - Keep the "independent student publication" disclaimer in the footer and
   label AI-written text with app/(components)/AiNotice.tsx.
 - Read SharePoint/OneDrive links anonymously only; never add JHU-tenant

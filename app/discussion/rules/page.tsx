@@ -11,7 +11,7 @@ export const metadata: Metadata = pageMetadata({
     title: "How the discussion works",
     description:
         "The rules of the SGA discussion forum: posts are anonymous unless an " +
-        "officeholder chooses otherwise, posting needs a Hopkins address that is " +
+        "officeholder chooses otherwise, posting needs a university address that is " +
         "hashed and dropped, submissions are screened for malice and flooding, " +
         "posts are permanent, and every moderation action is logged in public.",
     path: "/discussion/rules",
@@ -44,13 +44,13 @@ export default function Rules() {
             </section>
 
             <section className={styles.rule}>
-                <h2>Hopkins affiliates only</h2>
+                <h2>University addresses only</h2>
                 <p>
                     Posting requires a valid address (
                     {ALLOWED_EMAIL_DOMAINS.join(", ")}), which is sent a
                     one-time code. The address is checked against a one-way hash
                     and then dropped; what is stored is a session saying
-                    somebody at Hopkins signed in, with no record of which
+                    somebody with a university address signed in, with no record of which
                     address did. Sessions last {SESSION_HOURS} hours and can be
                     ended at any time from the{" "}
                     <Link className={styles.inlineLink} href="/auth">

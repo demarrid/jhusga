@@ -13,9 +13,9 @@ import styles from "./discussion.module.css";
 export const dynamic = "force-dynamic";
 
 const FORUM_DESCRIPTION =
-    "An anonymous public forum for Hopkins undergraduates to raise issues with " +
-    "the SGA and with each other. Anyone can read; posting needs a Hopkins " +
-    "address. Every moderation decision is published in a public log.";
+    "An anonymous public forum for undergraduates to raise issues with " +
+    "the SGA and with each other. Anyone can read; posting needs a university " +
+    "email address. Every moderation decision is published in a public log.";
 
 /**
  * A category filter is its own page as far as a shared link is concerned, so
@@ -40,7 +40,7 @@ export async function generateMetadata({
 
     return pageMetadata({
         title: `${selected.name} · Discussion`,
-        description: `${selected.description} Threads from Hopkins undergraduates in the SGA's anonymous public forum.`,
+        description: `${selected.description} Threads from undergraduates in the SGA's anonymous public forum.`,
         path: `/discussion?category=${selected.slug}`,
     });
 }
@@ -89,7 +89,7 @@ export default async function Discussion({
                 <div className={styles.toolbar}>
                   <div>
                     <h2>{selected ? selected.name : "All threads"}</h2>
-                    <p>{selected?.description ?? "Questions, proposals, criticism, and conversation from Hopkins undergraduates."}</p>
+                    <p>{selected?.description ?? "Questions, proposals, criticism, and conversation from undergraduates."}</p>
                   </div>
                 {viewer ? (
                     <Link

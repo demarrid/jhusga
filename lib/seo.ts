@@ -26,7 +26,7 @@ import { truncateAtWord } from "@/lib/cite";
 export const SITE_NAME = "Unofficial SGA Archive";
 
 export const SITE_TITLE =
-    "Unofficial archive of the Student Government Association at Johns Hopkins";
+    "Unofficial archive of the Student Government Association";
 
 /**
  * The statement on why the site is unofficial, linked from the home page. It
@@ -81,8 +81,8 @@ export const OG_IMAGE = {
 /** The site in one sentence, for the pages that have no better one. */
 export const DEFAULT_DESCRIPTION =
     "An unofficial, student-run site: documents, legislation, meeting minutes, " +
-    "contacts, and a public forum for the Student Government Association at " +
-    "Johns Hopkins University. Not affiliated with or endorsed by the SGA or JHU.";
+    "contacts, and a public forum for the Student Government Association. Not " +
+    "affiliated with or endorsed by the SGA or the university.";
 
 /** Longest a description gets before search engines and embeds cut it themselves. */
 const DESCRIPTION_MAX = 300;

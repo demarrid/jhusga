@@ -13,7 +13,7 @@ import styles from "./history.module.css";
 export const revalidate = 3600;
 
 const HISTORY_DESCRIPTION =
-    "Timelines of what the SGA at Johns Hopkins has done on a subject, assembled from its " +
+    "Timelines of what the SGA has done on a subject, assembled from its " +
     "own records and News-Letter and Gazette reporting. Every point links to the documents behind it.";
 
 export const metadata: Metadata = pageMetadata({
@@ -68,7 +68,7 @@ function historyIndexJsonLd(topics: HistoryTopicSummary[]) {
                 "@type": "CollectionPage",
                 "@id": absoluteUrl("/history"),
                 url: absoluteUrl("/history"),
-                name: "History of the SGA at Johns Hopkins",
+                name: "History of the SGA",
                 description: HISTORY_DESCRIPTION,
                 inLanguage: "en-US",
                 ...(modified > 0 ? { dateModified: new Date(modified).toISOString() } : {}),

@@ -40,7 +40,7 @@ export default function Privacy() {
         </section>
         <section className={styles.rule}>
             <h2>Signing in to the discussion forum</h2>
-            <p>Posting needs a Hopkins email address. The site sends a six-digit code to it through its email provider and stores only one-way hashes of the address and the code. The code expires after 15 minutes. Signing in sets one cookie that keeps you signed in for six hours; it is not used for tracking.</p>
+            <p>Posting needs a university email address. The site sends a six-digit code to it through its email provider and stores only one-way hashes of the address and the code. The code expires after 15 minutes. Signing in sets one cookie that keeps you signed in for six hours; it is not used for tracking.</p>
             <p>If the address is one the archive lists for an SGA officeholder, the session is linked to that person so they can choose to post under their office. Otherwise the session is not linked to anyone, and no record connects a post to the address that wrote it.</p>
         </section>
         <section className={styles.rule}>

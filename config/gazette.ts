@@ -82,7 +82,7 @@ export const GAZETTE_SKIPPED_SLUGS = /^(?:classifieds|job-opportunities|jobs)(?:
 export const GAZETTE_USER_AGENT =
     process.env.GAZETTE_USER_AGENT ||
     process.env.NEWSLETTER_USER_AGENT ||
-    "sgaarchives/1.0 (unofficial archive of the SGA at Johns Hopkins; +https://sgaarchives.org)";
+    "sgaarchives/1.0 (unofficial student government archive; +https://sgaarchives.org)";
 
 /**
  * How long to wait between requests to the Wayback Machine, in milliseconds.

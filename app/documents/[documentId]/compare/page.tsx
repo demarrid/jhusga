@@ -61,7 +61,7 @@ export async function generateMetadata({
         description: other
             ? `Line-by-line differences between ${subject} and the ${versionLabel(other)} edition, ` +
               `with the amendments adopted between them.`
-            : `Compare ${subject} against every other edition the SGA at Johns Hopkins has ` +
+            : `Compare ${subject} against every other edition the SGA has ` +
               `adopted, to see what was amended between sessions.`,
         path: other
             ? `/documents/${address.canonical}/compare?against=${other.id}`

@@ -13,7 +13,7 @@ export default function Footer() {
           <span>
             Unofficial archive of the
             <strong>Student Government Association</strong>
-            at Johns Hopkins · {getSessionString()} session
+            {getSessionString()} session
           </span>
         </ScrollTopLink>
 

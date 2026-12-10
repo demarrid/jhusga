@@ -10,7 +10,7 @@ export const metadata: Metadata = pageMetadata({
     title: "Terms, corrections and removal",
     description:
         "sgaarchives.org is an independent, unofficial archive of the Student Government " +
-        "Association at Johns Hopkins. How to use it, what its AI-written text is, " +
+        "Association. How to use it, what its AI-written text is, " +
         "and how to ask for a correction, a removal or a copyright review.",
     path: "/terms",
 });
@@ -40,7 +40,7 @@ export default function Terms() {
         </section>
         <section className={styles.rule} id="forum">
             <h2>The discussion forum</h2>
-            <p>Posting needs a Hopkins email address and is covered by the <Link href="/discussion/rules">forum rules</Link>. Do not post threats, harassment, intimidation, discrimination, other people&apos;s private information, anything that pretends to come from someone you are not, or anything you do not have the right to share. Members of the Hopkins community remain bound by the University&apos;s own conduct policies when they post here.</p>
+            <p>Posting needs a university email address and is covered by the <Link href="/discussion/rules">forum rules</Link>. Do not post threats, harassment, intimidation, discrimination, other people&apos;s private information, anything that pretends to come from someone you are not, or anything you do not have the right to share. Students and staff remain bound by their university&apos;s own conduct policies when they post here.</p>
             <p>You are responsible for what you post, and you let the site display it permanently. Moderators can hide posts that break the rules, and every moderation action is listed in public.</p>
         </section>
         <section className={styles.rule} id="corrections">

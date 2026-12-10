@@ -16,7 +16,7 @@ export const revalidate = 3600;
 
 /** The paragraph the page opens with, and so what a link to it should show. */
 const ABOUT_INTRO =
-  "The Student Government Association (SGA) at Johns Hopkins University is an " +
+  "The Student Government Association (SGA) is an " +
   "official representative body of the undergraduate student body. Through " +
   "elections and appointments, SGA members are responsible for advocating " +
   "student interests to University administration.";

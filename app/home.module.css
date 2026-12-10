@@ -64,8 +64,7 @@
   user-select: none;
 }
 
-.session,
-.university {
+.session {
   font-family: var(--font-work-sans), Tahoma, sans-serif;
   font-size: clamp(0.78rem, 1vw, 1rem);
   font-weight: 680;
@@ -86,10 +85,6 @@
   height: 1px;
   background: currentColor;
   content: "";
-}
-
-.university {
-  margin-top: 1.8rem;
 }
 
 .summary {

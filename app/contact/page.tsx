@@ -25,7 +25,7 @@ export const revalidate = 3600;
 export const metadata: Metadata = pageMetadata({
   title: "Contact",
   description:
-    `Contact directory for the ${SESSION_LABEL} of the SGA at Johns Hopkins: ` +
+    `Contact directory for the ${SESSION_LABEL} of the SGA: ` +
     "emails for executives, senators, and committee chairs, shared inboxes, " +
     "office hours, and how a Registered Student Organization requests funding.",
   path: "/contact",
@@ -65,7 +65,7 @@ export default async function Contact() {
         <p>The {session} session</p>
         <div>
           <h1>Contact</h1>
-          <p>Funding help and contact details for the people representing Hopkins undergraduates.</p>
+          <p>Funding help and contact details for the people representing undergraduates.</p>
         </div>
       </header>
 
@@ -218,7 +218,7 @@ function FinanceYourClub() {
       <SectionLabel number="01" title="Finance your organization" />
       <div className={styles.chapterContent}>
         <p className={styles.lead}>
-          Registered Student Organizations (RSOs) request funding through Hopkins Groups.
+          Registered Student Organizations (RSOs) request funding through the university&apos;s student organization portal.
         </p>
         <p>
           SGA votes on the funding request. After approval, submit a separate

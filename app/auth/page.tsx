@@ -15,7 +15,7 @@ export const dynamic = "force-dynamic";
 export const metadata: Metadata = pageMetadata({
   title: "Sign in",
   description:
-    "Sign in with a Hopkins email address to post or reply on the SGA discussion " +
+    "Sign in with a university email address to post or reply on the SGA discussion " +
     "forum. Everything on the site is readable without an account.",
   path: "/auth",
   noIndex: true,
@@ -52,7 +52,7 @@ export default async function Auth({
           </header>
 
           <section className={styles.content}>
-            <div className={styles.sectionLabel}><span>01</span> Hopkins verification</div>
+            <div className={styles.sectionLabel}><span>01</span> University verification</div>
             <div className={styles.panel}>
             {viewer ? (
                 <>
@@ -77,8 +77,8 @@ export default async function Auth({
                         </p>
                     ) : (
                         <p className={styles.supporting}>
-                            Your session records that somebody at Hopkins signed
-                            in. It does not record which address, and there is
+                            Your session records that somebody with a university
+                            address signed in. It does not record which address, and there is
                             no column anywhere joining it to what you post.
                         </p>
                     )}

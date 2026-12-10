@@ -89,8 +89,8 @@ function describeDocument(document: DocumentDetail): string {
     const stated = documentDateText(document);
     const parts = [
         isSecondaryKind(document.kind)
-            ? `${documentKindLabel(document.kind, document.meetingRole)} about the SGA at Johns Hopkins`
-            : `${documentKindLabel(document.kind, document.meetingRole)} of the SGA at Johns Hopkins`,
+            ? `${documentKindLabel(document.kind, document.meetingRole)} about the Student Government Association`
+            : `${documentKindLabel(document.kind, document.meetingRole)} of the Student Government Association`,
         document.sessionNumber !== null &&
             `${sessionOrdinal(document.sessionNumber)} session`,
         stated?.text ?? (document.driveCreatedTime && formatDate(document.driveCreatedTime)),

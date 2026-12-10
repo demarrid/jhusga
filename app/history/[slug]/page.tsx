@@ -85,7 +85,7 @@ function timelineJsonLd(timeline: HistoryTimeline) {
                 "@type": "CollectionPage",
                 "@id": absoluteUrl(path),
                 url: absoluteUrl(path),
-                name: `${topic.title}: a history of the SGA at Johns Hopkins`,
+                name: `${topic.title}: a history of the SGA`,
                 description: topic.description,
                 inLanguage: "en-US",
                 about: { "@type": "Thing", name: topic.title },

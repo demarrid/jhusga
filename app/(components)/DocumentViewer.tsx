@@ -45,7 +45,7 @@ export default function DocumentViewer({ blocks, passed = false }: { blocks: Blo
                 <header className={styles.billHeader}>
                     {seals.map((image, index) => image.seal
                         // A clean copy of the seal the letterhead embeds (lib/seal.ts).
-                        ? <Image key={index} src="/archive/sga-seal.png" alt="Seal of the Student Government Association at Johns Hopkins"
+                        ? <Image key={index} src="/archive/sga-seal.png" alt="Seal of the Student Government Association"
                             width={128} height={128} className={styles.billSeal} />
                         // Any other seal, such as the older gold one, is kept as embedded.
                         // eslint-disable-next-line @next/next/no-img-element

@@ -171,7 +171,7 @@ export default async function Thread({
                         className={styles.inlineLink}
                         href={`/auth?next=/discussion/${post.id}`}
                     >
-                        Sign in with a Hopkins address
+                        Sign in with a university address
                     </Link>{" "}
                     to reply. Reading needs nothing.
                 </p>

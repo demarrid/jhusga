@@ -34,7 +34,7 @@ export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
 const DOCUMENTS_DESCRIPTION =
-  `Every public record of the SGA at Johns Hopkins, searchable in full: meeting ` +
+  `Every public record of the SGA, searchable in full: meeting ` +
   `agendas and minutes, legislation, the Constitution and Bylaws, and reports ` +
   `from the ${SESSION_LABEL} and the sessions before it.`;
 
@@ -60,7 +60,7 @@ export async function generateMetadata({
   if (query) {
     return pageMetadata({
       title: `“${query}” · Documents`,
-      description: `Documents in ${scope} of the SGA at Johns Hopkins matching “${query}”. ${DOCUMENTS_DESCRIPTION}`,
+      description: `Documents in ${scope} of the SGA matching “${query}”. ${DOCUMENTS_DESCRIPTION}`,
       path: `/documents?q=${encodeURIComponent(query)}`,
       noIndex: true,
     });
@@ -69,7 +69,7 @@ export async function generateMetadata({
   if (kindLabel) {
     return pageMetadata({
       title: `${kindLabel} · Documents`,
-      description: `${kindLabel} from ${scope} of the SGA at Johns Hopkins. ${DOCUMENTS_DESCRIPTION}`,
+      description: `${kindLabel} from ${scope} of the SGA. ${DOCUMENTS_DESCRIPTION}`,
       path: `/documents?kind=${encodeURIComponent(kind!)}`,
     });
   }
