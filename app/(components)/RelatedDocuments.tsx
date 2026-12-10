@@ -123,14 +123,8 @@ function RelatedList({
                 <ul>
                     {documents.map((document) => (
                         <li key={document.id}>
-                            <Link
-                                href={documentPath(document)}
-                                // The author's own link text is often more useful
-                                // than the Drive filename, so it is the label and
-                                // the filename moves to the tooltip.
-                                title={document.anchorText ? document.title.trim() : undefined}
-                            >
-                                {(document.anchorText || document.title).trim()}
+                            <Link href={documentPath(document)}>
+                                {document.title.trim()}
                             </Link>
                             <span className={styles.asideMeta}>
                                 {` — ${documentKindLabel(document.kind)}`}
