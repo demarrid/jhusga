@@ -9,7 +9,18 @@ import styles from "./AiNotice.module.css";
  * SGA's words or as a checked account of what a named person did, and says
  * where to report a mistake in it.
  */
-export default function AiNotice({ subject = "This text" }: { subject?: string }) {
+export default function AiNotice({ subject = "This text", compact = false }: {
+    subject?: string;
+    /** A one-line tag for tight spaces such as the home page carousel. */
+    compact?: boolean;
+}) {
+    if (compact) {
+        return (
+            <Link className={styles.tag} href="/terms#ai" prefetch={false}>
+                {subject} written by AI
+            </Link>
+        );
+    }
     return (
         <p className={styles.notice}>
             {subject} was written by an AI model from the archived documents and may contain

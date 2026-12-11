@@ -111,7 +111,7 @@ export async function requestLoginCode(email: string): Promise<RequestCodeResult
     if (!emailDomainAllowed(address)) {
         return {
             ok: false,
-            error: `Posting is limited to Hopkins addresses (${ALLOWED_EMAIL_DOMAINS.join(", ")}).`,
+            error: `Posting is limited to university email addresses (${ALLOWED_EMAIL_DOMAINS.join(", ")}).`,
         };
     }
 

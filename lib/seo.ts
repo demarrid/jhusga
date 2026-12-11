@@ -19,10 +19,11 @@ import { truncateAtWord } from "@/lib/cite";
  */
 
 // The site is not run or endorsed by the SGA or the University, and says so
-// wherever a search result or embed names it. See UNOFFICIAL_NOTICE. Johns
-// Hopkins's name rules let a student site name whose records it holds, not
-// take the University's or the SGA's name as its own, so "Unofficial" leads
-// and the name describes the archive rather than brands it.
+// wherever a search result or embed names it. See UNOFFICIAL_NOTICE. The
+// University's name rules require prior approval before a student site uses
+// its name at all, and none has been granted, so the site's own words do not
+// name it (AGENTS.md). "Unofficial" leads, and the name describes the archive
+// rather than brands it.
 export const SITE_NAME = "Unofficial SGA Archive";
 
 export const SITE_TITLE =

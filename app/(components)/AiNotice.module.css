@@ -9,3 +9,14 @@
   color: inherit;
   text-decoration: underline;
 }
+
+.tag {
+  display: block;
+  margin-top: 0.4rem;
+  color: #3d3e40;
+  font-size: 0.7rem;
+  text-align: right;
+  white-space: nowrap;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}

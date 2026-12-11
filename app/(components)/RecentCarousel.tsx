@@ -11,6 +11,7 @@ import {
     type TransitionEvent,
 } from "react";
 
+import AiNotice from "@/app/(components)/AiNotice";
 import { ACTIVITY_CARD_LIMIT, type ActivityLane } from "@/lib/activity";
 
 import styles from "./RecentCarousel.module.css";
@@ -164,6 +165,8 @@ export default function RecentCarousel({ lanes }: { lanes: ActivityLane[] }) {
                         </Link>
                     ))}
                 </div>
+                {/* The line under each title is the document's AI restatement. */}
+                <AiNotice subject="Summaries" compact />
             </div>
         </div>
     );

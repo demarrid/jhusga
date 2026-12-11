@@ -11,6 +11,7 @@ import {
   getPeopleInUse,
   getPersonFilterOption,
 } from "@/server/documents";
+import AiNotice from "@/app/(components)/AiNotice";
 import ArchiveSearch from "@/app/(components)/ArchiveSearch";
 import { DocumentQueryProvider } from "@/app/(components)/DocumentQuery";
 import SyncButton from "@/app/(components)/SyncButton";
@@ -246,6 +247,10 @@ export default async function Documents({
                 <a href={CORRECTIONS_MAILTO}>{CORRECTIONS_EMAIL}</a>.
               </p>
             )}
+
+            {/* The line under each title is the document's AI restatement
+                (lib/summarize.ts), not the SGA's words. */}
+            <AiNotice subject="The summary under each title" />
 
             <DocumentResults
               key={listSearch}
