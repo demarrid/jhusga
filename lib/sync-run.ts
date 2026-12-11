@@ -770,12 +770,34 @@ export async function requestSyncContinuation(runId: string, origin: string, sec
  * hostname is answered 401 before the route runs. The production domain is
  * not protected, so production hand-offs go there. Previews and local runs
  * keep their own origin, so a preview never drives production's continue route.
+ *
+ * `next start` builds request.url from the hostname it listens on, but takes
+ * the scheme from X-Forwarded-Proto. Behind a proxy that ends TLS, a slice
+ * started by a reader's https request (the sync button) therefore sees
+ * https://localhost:<port>, and the hand-off spoke TLS to a server that only
+ * answers plain http: "fetch failed". The server never serves TLS itself, so a
+ * loopback origin is always called over http.
  */
 export function continuationOrigin(origin: string, env: Record<string, string | undefined> = process.env): string {
     const host = env.VERCEL_PROJECT_PRODUCTION_URL?.trim();
-    if (env.VERCEL_ENV !== "production" || !host) return origin;
+    if (env.VERCEL_ENV === "production" && host) {
+        try {
+            return new URL(`https://${host.replace(/^https?:\/\//, "")}`).origin;
+        } catch {
+            // Fall through to the request's own origin.
+        }
+    }
+    return loopbackOverHttp(origin);
+}
+
+const LOOPBACK_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
+
+function loopbackOverHttp(origin: string): string {
     try {
-        return new URL(`https://${host.replace(/^https?:\/\//, "")}`).origin;
+        const url = new URL(origin);
+        if (url.protocol !== "https:" || !LOOPBACK_HOSTS.has(url.hostname)) return origin;
+        url.protocol = "http:";
+        return url.origin;
     } catch {
         return origin;
     }

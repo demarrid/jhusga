@@ -124,6 +124,9 @@ async function main() {
     assert.equal(await runSyncSlice(leased, 40_000, steps), "more", "an expired lease means the holder was killed");
 
     // A file that keeps outlasting the function is retried, then passed over.
+    // A killed slice's lease must lapse before the next slice can claim the run.
+    const { SYNC_LEASE_MS } = await import("../config/sync");
+    const killedSliceLapses = SYNC_LEASE_MS + 1_000;
     done.length = 0;
     hangOn = "b";
     const killed = await startSyncRun("cron", { steps, modelWork: false, exclusive: false });
@@ -131,7 +134,7 @@ async function main() {
         const hung = nextHang();
         void runSyncSlice(killed, 40_000, steps);
         await hung;
-        now += 80_000;
+        now += killedSliceLapses;
     }
     assert.deepEqual(done, ["a"], "the platform killed every slice that reached b");
     while (await runSyncSlice(killed, 40_000, steps) === "more") now += 1_000;
@@ -148,7 +151,7 @@ async function main() {
         const hung = nextHang();
         void runSyncSlice(stuck, 40_000, steps);
         await hung;
-        now += 80_000;
+        now += killedSliceLapses;
     }
     assert.equal(await runSyncSlice(stuck, 40_000, steps), "failed");
     assert.equal(row(stuck).status, "error");
@@ -255,6 +258,13 @@ async function main() {
     assert.equal(continuationOrigin(deployment, { VERCEL_ENV: "preview", VERCEL_PROJECT_PRODUCTION_URL: "www.jhusga.org" }), deployment, "a preview keeps its own continue route");
     assert.equal(continuationOrigin(deployment, { VERCEL_ENV: "production" }), deployment);
     assert.equal(continuationOrigin("http://localhost:3000", {}), "http://localhost:3000");
+    // Behind a TLS-ending proxy the button's request.url is https on loopback,
+    // which the server itself does not answer.
+    assert.equal(continuationOrigin("https://localhost:3100", {}), "http://localhost:3100", "loopback hand-offs use plain http");
+    assert.equal(continuationOrigin("https://127.0.0.1:3100", {}), "http://127.0.0.1:3100");
+    assert.equal(continuationOrigin("https://[::1]:3100", {}), "http://[::1]:3100");
+    assert.equal(continuationOrigin("https://sgaarchives.org", {}), "https://sgaarchives.org", "a public origin keeps https");
+    assert.equal(continuationOrigin("https://localhost.example.org", {}), "https://localhost.example.org");
 
     console.log("all sync run checks passed");
 }

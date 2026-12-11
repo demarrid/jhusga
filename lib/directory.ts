@@ -1731,8 +1731,21 @@ export async function recordDirectory(
     const openBySeat = new Map(relationships.filter(row => row.endedAt === null).map(row => [relationshipKey(row.hopkinsAffiliateId, row.hopkinsCategoryId), row]));
     const termBySeat = new Map(relationships.filter(row => row.startedAt?.getTime() === termStart.getTime()).map(row => [relationshipKey(row.hopkinsAffiliateId, row.hopkinsCategoryId), row]));
 
+    // Offices whose listed holder could not be tied to one person. Their open
+    // seats are left as recorded below rather than ended on a failed match.
+    const unmatchedOffices = new Set<string>();
+    let unmatched = 0;
+
     for (const [index, member] of members.entries()) {
-        const affiliateId = affiliateIds[index]!;
+        // resolveAffiliates answers null for a name it cannot tie to one
+        // person (a bare first name with several candidates, a title, a
+        // non-person). There is no one to give the email or seat to.
+        const affiliateId = affiliateIds[index];
+        if (!affiliateId) {
+            unmatched += 1;
+            for (const office of member.positions) unmatchedOffices.add(office);
+            continue;
+        }
 
         if (member.email && isCurrent) {
             const owner = idByEmail.get(member.email);
@@ -1823,8 +1836,13 @@ export async function recordDirectory(
         });
 
         const keepKeys = new Set(keep.map((row) => `${row.affiliateId}:${row.categoryId}`));
+        const unsure = new Set(
+            [...unmatchedOffices].flatMap((office) => categoryByName.get(office)?.id ?? []),
+        );
         const stale = open.filter(
-            (row) => !keepKeys.has(`${row.hopkinsAffiliateId}:${row.hopkinsCategoryId}`),
+            (row) =>
+                !keepKeys.has(`${row.hopkinsAffiliateId}:${row.hopkinsCategoryId}`) &&
+                !unsure.has(row.hopkinsCategoryId),
         );
         if (stale.length > 0) {
             await prisma.hopkinsRelationship.updateMany({
@@ -1832,6 +1850,12 @@ export async function recordDirectory(
                 data: { endedAt: new Date() },
             });
         }
+    }
+
+    if (unmatched > 0) {
+        console.warn(
+            `Session ${session} directory: ${unmatched} member(s) not matched to one person; their offices were not recorded`,
+        );
     }
 
     return { members: members.length, emails, offices };
