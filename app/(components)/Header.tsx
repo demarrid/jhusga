@@ -1,8 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
 
-import { OFFICIAL_SGA_URL } from "@/lib/site-contact";
-
 import { getSessionString } from "../utils";
 import MainNav from "./MainNav";
 import styles from "./Header.module.css";
@@ -27,11 +25,6 @@ export default function Header() {
             <small>Unofficial · {getSessionString()} Session</small>
           </span>
         </Link>
-
-        <p className={styles.notice}>
-          This website is not official. Visit the official site{" "}
-          <a href={OFFICIAL_SGA_URL} target="_blank" rel="noopener noreferrer" aria-label="Official SGA site (opens in a new tab)">here <span aria-hidden="true">&#8599;&#xFE0E;</span></a>.
-        </p>
 
         <MainNav />
       </div>
