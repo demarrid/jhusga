@@ -22,7 +22,7 @@
 .inner {
   min-height: 5.25rem;
   display: grid;
-  grid-template-columns: auto 1fr;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   align-items: center;
   gap: 2rem;
   padding: 0.75rem max(3.5vw, 1.25rem);
@@ -107,6 +107,61 @@
   background: currentColor;
 }
 
+.notice {
+  margin: 0;
+  color: #627588;
+  font-size: 0.95rem;
+  font-weight: 400;
+  line-height: 1.6;
+  text-align: center;
+  white-space: nowrap;
+  animation: breathe 6s ease-in-out infinite;
+}
+
+.notice a {
+  display: inline;
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+  white-space: nowrap;
+}
+
+.notice a:hover,
+.notice a:focus-visible {
+  color: #002d72;
+}
+
+.notice:focus-within,
+.notice:hover {
+  animation-play-state: paused;
+}
+
+@keyframes breathe {
+  0%, 100% { color: #9aa8b6; opacity: 0.6; }
+  50% { color: #002d72; opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .notice {
+    animation: none;
+  }
+}
+
+/* Wide enough for the notice to share the row with the logo and navigation
+   only above this; below it the notice takes a row of its own. */
+@media (min-width: 681px) and (max-width: 1360px) {
+  .inner {
+    grid-template-columns: auto 1fr;
+    gap: 0.75rem 2rem;
+  }
+
+  .notice {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    white-space: normal;
+  }
+}
+
 @media (max-width: 680px) {
   .inner {
     min-height: auto;
@@ -115,6 +170,10 @@
     flex-direction: column;
     gap: 0.75rem;
     padding-block: 0.7rem 0.8rem;
+  }
+
+  .notice {
+    white-space: normal;
   }
 
   .logo {
