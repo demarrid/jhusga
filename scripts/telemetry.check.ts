@@ -75,6 +75,12 @@ async function main() {
         headers: { origin: "https://example.org", "sec-gpc": "1" } }))).status, 204);
     assert.equal((await POST(new Request("https://example.org/api/metrics/reach", { method: "POST",
         headers: { origin: "https://example.org", "user-agent": "Googlebot" } }))).status, 204);
+    // Behind a proxy request.url is the loopback address; the Host header is the site's.
+    assert.equal((await POST(new Request("http://localhost:3100/api/metrics/reach", { method: "POST",
+        headers: { origin: "https://example.org", host: "example.org", "sec-gpc": "1" } }))).status, 204, "proxied visitor accepted");
+    assert.equal((await POST(new Request("http://localhost:3100/api/metrics/reach", { method: "POST",
+        headers: { origin: "https://evil.example", host: "example.org" } }))).status, 403, "proxied cross-site post refused");
+    assert.equal((await POST(new Request("https://example.org/api/metrics/reach", { method: "POST" }))).status, 403, "no Origin refused");
     process.env.TELEMETRY_ENABLED = "false";
     const db = new PGlite();
     try {
