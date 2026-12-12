@@ -15,9 +15,11 @@ import { buildSessionDirectory, isEmptySeat, type DirectoryMember } from "@/lib/
 import {
     academicYearKey,
     clampWeight,
+    copiedFindings,
     eventKind,
     eventSpan,
     historyLabel,
+    isTitledSurname,
     legislationOutcome,
     parseFindingItem,
     recountedIn,
@@ -631,7 +633,8 @@ async function officeContext(findings: PlacedFinding[]): Promise<string> {
 
     const people = new Map<string, { name: string; lines: Map<string, { rank: number; dated: string }> }>();
     for (const { role, evidence, document, hopkinsAffiliate: person } of contributors) {
-        if (NON_OFFICE_ROLES.has(role) || !evidence.trim()) continue;
+        // "Senator Morris" is a title and a surname; its "Senator" would match any finding.
+        if (NON_OFFICE_ROLES.has(role) || !evidence.trim() || isTitledSurname(person.name)) continue;
         const credited = flat(evidence);
         const named = person.name.split(/\s+/).filter((part) => part.length >= 3).some((part) =>
             new RegExp(`\\b${part.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`).test(text)) ||
@@ -926,7 +929,7 @@ async function finishEvents(topic: HistoryTopicDefinition, events: MergedEvent[]
             if (!documents.has(credit.documentId)) continue;
             const { id, name } = credit.hopkinsAffiliate;
             const parts = name.trim().split(/\s+/);
-            if (parts.length < 2) continue;
+            if (parts.length < 2 || isTitledSurname(name)) continue;
             const first = parts[0]!;
             add(first, id, name);
             for (const word of credit.evidence.match(/\b[A-Z][a-z]+\b/g) ?? []) {
@@ -1184,6 +1187,21 @@ export async function generateHistoryTopic(slug: string, options: HistoryRunOpti
             placed.push({ ...finding, key: `${document.id}:${index}`, document, date, precision, until });
         });
     }
+    // A passage a later file copies from an earlier one is one record, not two.
+    const copies = copiedFindings(placed);
+    for (let index = placed.length - 1; index >= 0; index -= 1) {
+        const finding = placed[index]!;
+        if (copies.drop.has(finding.key)) {
+            placed.splice(index, 1);
+            continue;
+        }
+        const source = copies.redate.get(finding.key);
+        if (source && !finding.statedDate) {
+            const { date, precision, until } = resolveFindingDate(null, { ...source, datedOnlyTo: coarse.get(source.id) }, finding.quote);
+            placed[index] = { ...finding, date, precision, until };
+        }
+    }
+    if (copies.drop.size || copies.redate.size) log(`${copies.drop.size} copied finding(s) dropped, ${copies.redate.size} dated to the file they were copied from`);
     result.findings = placed.length;
 
     // Pass 2, per academic year.

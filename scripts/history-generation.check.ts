@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { parseHistoryArgs } from "../lib/history-cli";
+import { historyRefreshDue, parseHistoryArgs } from "../lib/history-cli";
 import { amendmentRows, editionChanges, generateHistoryTopic, isSgaEdition, rosterOffices } from "../lib/history-generate";
 import { historyTopic } from "../config/history";
 
@@ -39,8 +39,21 @@ assert.deepEqual(amendmentRows("| Name | Vote |\n| --- | --- |\n| Amy | Yes |"),
 assert.deepEqual(parseHistoryArgs(["sexual-violence"]).slugs, ["sexual-violence"]);
 assert.deepEqual(parseHistoryArgs(["one", "--limit", "25", "two"]).slugs, ["one", "two"]);
 assert.equal(parseHistoryArgs(["--limit", "0"]).options.limit, 0);
-for (const args of [["--limit"], ["--limit", "-1"], ["--limit", "1.5"], ["--limt", "25"]]) {
+for (const args of [["--limit"], ["--limit", "-1"], ["--limit", "1.5"], ["--limt", "25"], ["--if-changed", "--force"], ["--if-changed", "--dry-run"]]) {
     assert.throws(() => parseHistoryArgs(args));
+}
+assert.equal(parseHistoryArgs(["--if-changed"]).ifChanged, true);
+assert.equal(parseHistoryArgs([]).ifChanged, false);
+
+// The scheduled refresh runs only when a document changed after a topic was last checked.
+{
+    const at = (iso: string) => new Date(iso);
+    const base = { syncRunning: false, lastDocumentChange: at("2026-12-12T08:30:00Z"), topicsChecked: [at("2026-12-12T09:00:00Z"), at("2026-12-11T09:00:00Z")] };
+    assert.equal(historyRefreshDue(base).due, true, "one topic was checked before the change");
+    assert.equal(historyRefreshDue({ ...base, topicsChecked: [at("2026-12-12T09:00:00Z")] }).due, false, "nothing changed since");
+    assert.equal(historyRefreshDue({ ...base, syncRunning: true }).due, false, "never alongside a sync");
+    assert.equal(historyRefreshDue({ ...base, topicsChecked: [null] }).due, true, "a topic never generated");
+    assert.equal(historyRefreshDue({ ...base, lastDocumentChange: null, topicsChecked: [at("2026-12-12T09:00:00Z")] }).due, false);
 }
 
 type Row = Record<string, unknown>;

@@ -69,10 +69,21 @@ sexual-violence timeline without a regeneration.
 
 ## Refreshes and recovery
 
-Rerun manually after an archive sync changes relevant documents, dates, kinds,
-or titles, after voting register corrections, or after editing the topic registry.
-There is deliberately no cron or sync-triggered paid generation. Check the dry
-run first when the scope or candidate count changes materially.
+Timelines follow the archive: the host's scheduler runs
+`npm run history -- --if-changed` every hour, one run at a time. It does nothing
+while an archive sync is running or when no document changed since every topic
+was last generated or checked; otherwise it is an ordinary run, so only new or
+changed documents are extracted and only batches whose findings, people or
+voting records changed are re-merged. A topic left stale or failed is retried
+on the next document change, not every hour. Rerun manually after editing the
+topic registry, and check the dry run first when the scope or candidate count
+changes materially.
+
+A later file that repeats an earlier one word for word (a running minutes file
+carrying every earlier meeting, a file copied into the next session's folder)
+does not make a second event: a finding whose quote and the 200 characters
+around it appear in an earlier dated file is dropped when that file has the
+same finding, and otherwise takes that file's date (`copiedFindings`).
 
 Extraction caches include prompt version, topic configuration, document content,
 and metadata. A topic's `mergeRules` are left out of the extraction cache, so

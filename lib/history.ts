@@ -436,6 +436,90 @@ export function recountedIn(date: Date | null, documentDate: Date | null): numbe
 }
 
 /**
+ * Words that open a credited "name" that is really a title and a surname, as
+ * the parser reads "Senator Morris- POI" or "SBVP Morris- agree". Such a
+ * credit has no first name to expand: treating "Senator" as one turned every
+ * "Caucus Senator" in an event into "Caucus Senator Morris".
+ */
+const TITLE_WORDS = /^(?:senator|sen\.?|sbp|sbvp|vp|evp|president|vice|chair|co-chair|chairman|chairwoman|chairperson|director|secretary|treasurer|dean|provost|professor|prof\.?|dr\.?|mr\.?|mrs\.?|ms\.?|mx\.?|justice|chief|parliamentarian|representative|rep\.?|delegate|speaker|commissioner|coordinator|liaison|advisor|adviser|officer|member)$/i;
+
+/** True when a credited name is a title and a surname ("Senator Morris"), not a person's full name. */
+export function isTitledSurname(name: string): boolean {
+    const first = name.trim().split(/\s+/)[0] ?? "";
+    return TITLE_WORDS.test(first);
+}
+
+/** Context kept on each side of a quote when deciding whether a later document copies an earlier one. */
+const COPY_CONTEXT_CHARS = 200;
+/** A window shorter than this is too generic ("Motion passes unanimously") to call a copy. */
+const COPY_MIN_WINDOW_CHARS = 160;
+/** How far back an earlier copy is looked for. */
+const COPY_LOOKBACK_MS = 2 * 365 * 24 * 60 * 60 * 1000;
+
+/**
+ * Legislation and governing documents repeat on purpose: a new Rules Bill
+ * re-enacts the last one's clauses, and every bill closes with the same
+ * "The Bill hereby PASSES by a vote of 20 to 0" block. Those are records in
+ * their own right, so they are never taken for copies or as their source.
+ */
+const DELIBERATE_REPEATS = /^(?:bill|resolution|guiding)(?:\.|$)/;
+
+export type CopyCandidate = {
+    key: string;
+    quote: string;
+    document: { id: string; content: string; datedAt: Date | null; kind?: string };
+};
+
+/**
+ * Findings whose passage a later document repeats word for word from an
+ * earlier one: a running minutes file that carries every earlier meeting, or
+ * a file copied forward into the next session's folder. Each is matched on
+ * its quote with up to 200 characters on either side, so a common phrase such
+ * as "Motion passes unanimously" is never taken for a copy.
+ *
+ * `drop` lists the copies whose earlier document already has a finding from
+ * the same passage; `redate` maps a copy the earlier document has no finding
+ * for to the earliest document it was copied from, whose date it takes.
+ * Without this a copy was dated to the later file and merged in that file's
+ * year as a second event.
+ */
+export function copiedFindings<T extends CopyCandidate>(findings: T[]): { drop: Set<string>; redate: Map<string, T["document"]> } {
+    const flat = (value: string) => value.replace(/\s+/g, " ").trim();
+    const documents = new Map<string, { document: T["document"]; text: string; quotes: string[] }>();
+    for (const finding of findings) {
+        if (DELIBERATE_REPEATS.test(finding.document.kind ?? "")) continue;
+        const entry = documents.get(finding.document.id) ?? { document: finding.document, text: flat(finding.document.content), quotes: [] as string[] };
+        entry.quotes.push(flat(finding.quote));
+        documents.set(finding.document.id, entry);
+    }
+    const dated = [...documents.values()]
+        .filter((entry) => entry.document.datedAt)
+        .sort((left, right) => left.document.datedAt!.getTime() - right.document.datedAt!.getTime());
+
+    const drop = new Set<string>();
+    const redate = new Map<string, T["document"]>();
+    for (const finding of findings) {
+        const own = documents.get(finding.document.id);
+        if (!own) continue;
+        const when = finding.document.datedAt?.getTime();
+        if (when === undefined) continue;
+        const quote = flat(finding.quote);
+        const at = quote ? own.text.indexOf(quote) : -1;
+        if (at < 0) continue;
+        const window = own.text.slice(Math.max(0, at - COPY_CONTEXT_CHARS), at + quote.length + COPY_CONTEXT_CHARS);
+        if (window.length < COPY_MIN_WINDOW_CHARS) continue;
+        const source = dated.find((entry) => {
+            const then = entry.document.datedAt!.getTime();
+            return then < when && when - then <= COPY_LOOKBACK_MS && entry.text.includes(window);
+        });
+        if (!source) continue;
+        if (source.quotes.some((other) => other && (quote.includes(other) || other.includes(quote)))) drop.add(finding.key);
+        else redate.set(finding.key, source.document);
+    }
+    return { drop, redate };
+}
+
+/**
  * The academic year a date falls in, which is the unit events are merged in.
  * Sessions turn over in June, so "2018-2019" runs June 2018 to May 2019.
  */

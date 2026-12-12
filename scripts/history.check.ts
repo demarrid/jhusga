@@ -7,6 +7,7 @@ import { formatDate } from "../lib/dates";
 import {
     academicYearKey,
     academicYearLabel,
+    copiedFindings,
     eventLabel,
     eventSpan,
     eventSummary,
@@ -14,6 +15,7 @@ import {
     historyLabel,
     headingSession,
     historySpanLabel,
+    isTitledSurname,
     legislationOutcome,
     matchesTopic,
     parseFindingItem,
@@ -339,6 +341,49 @@ assert.equal(recountedIn(noon("2014-11-15"), noon("2015-08-14")), 2015, "an arti
 assert.equal(recountedIn(noon("2014-11-12"), noon("2014-11-20")), null, "a report the week after is a record made at the time");
 assert.equal(recountedIn(noon("2019-04-01"), noon("2019-03-12")), null, "minutes announcing what comes next");
 assert.equal(recountedIn(null, noon("2019-03-12")), null);
+
+// A credited title and surname is not a first and last name.
+for (const name of ["Senator Morris", "SBVP Morris", "VP Hernandez", "Chair Leny", "Dr. Smith"]) assert.ok(isTitledSurname(name), name);
+for (const name of ["Jackson Morris", "Tyler Turner", "Senate Morris"]) assert.ok(!isTitledSurname(name), name);
+
+// Running minutes files repeat earlier meetings word for word.
+{
+    const april = [
+        "Oaths of Office",
+        "Senator Morris- POI- would he have to resign position on programming branch?",
+        "Yes, because it's an executive team position it is considered part of the executive branch",
+        "Tyler resigns from the programming council",
+        "Tyler takes oath of office for black caucus",
+        "Cynthia takes oath of office for hispanic/latinx caucus",
+        "Steven takes oath of office for honor & professional society organizations",
+        "Please get friends to apply to media senator!",
+        "Committee Chair Confirmations - President Dobbs & Vice President Naqvi",
+        "Senator T. Huang- if stone isn't here how will he take the oath of office? Will take in the fall",
+    ].join("\n");
+    const aprilDoc = { id: "april", content: `Senate Meeting #2\n${april}\nAdjourned.`, datedAt: noon("2023-04-25") };
+    const augustDoc = { id: "august", content: `Senate Meeting #2\n${april}\nAdjourned.\n\nSenate Meeting #3\nMotion passes unanimously.\nNew business.`, datedAt: noon("2023-08-29") };
+    const unrelated = { id: "october", content: "Senate Meeting #5\nTyler resigns from the programming council", datedAt: noon("2023-10-01") };
+    const finding = (key: string, quote: string, document: typeof aprilDoc) => ({ key, quote, document });
+    const copies = copiedFindings([
+        finding("a", "Tyler resigns from the programming council", aprilDoc),
+        finding("b", "Tyler resigns from the programming council", augustDoc),
+        finding("c", "Cynthia takes oath of office for hispanic/latinx caucus", augustDoc),
+        finding("d", "Motion passes unanimously.", augustDoc),
+        finding("e", "Tyler resigns from the programming council", unrelated),
+    ]);
+    assert.deepEqual([...copies.drop], ["b"], "the copied finding the earlier file already has is dropped");
+    assert.deepEqual([...copies.redate.entries()].map(([key, source]) => [key, source.id]), [["c", "april"]], "a copied finding the earlier file lacks takes its date");
+
+    // Bills repeat their closing block and re-enact earlier clauses on purpose.
+    const closing = `${"Signed, the President of the Senate and the Executive Secretary of the Student Government Association. ".repeat(3)}The Bill hereby PASSES by a vote of 20 to 0 with 0 abstentions.`;
+    const earlierBill = { id: "bill-1", kind: "bill.rules", content: closing, datedAt: noon("2021-04-27") };
+    const laterBill = { id: "bill-2", kind: "bill.rules", content: closing, datedAt: noon("2022-03-01") };
+    const bills = copiedFindings([
+        { key: "x", quote: "The Bill hereby PASSES by a vote of 20 to 0 with 0 abstentions.", document: earlierBill },
+        { key: "y", quote: "The Bill hereby PASSES by a vote of 20 to 0 with 0 abstentions.", document: laterBill },
+    ]);
+    assert.equal(bills.drop.size + bills.redate.size, 0, "a later bill's passage is its own record");
+}
 
 assert.equal(academicYearLabel("2018-2019"), "2018–19");
 assert.equal(academicYearLabel("undated"), "Undated");
