@@ -3,6 +3,7 @@ import type { Prisma } from "@prisma/client";
 
 import { historyTopic, REVIEWED_FINDINGS, type HistoryTopicDefinition } from "@/config/history";
 import { HISTORY_DOCUMENT_DATES } from "@/config/history-dates";
+import { sessionEndDate, sessionStartDate } from "@/config/session";
 import { generateJson, isAiQuotaExhausted } from "@/lib/ai";
 import { findQuote } from "@/lib/anchor";
 import { isBillVotingRecord, readBillVotingRecords, type BillVoteRecord } from "@/lib/bill-votes";
@@ -115,15 +116,25 @@ export type HistoryRunResult = {
 // Candidates
 // ---------------------------------------------------------------------------
 
+/**
+ * Collections of excerpts from other archived records ("SGA Culture -
+ * Historical Selections"), each line linking back to the minutes it quotes.
+ * Those minutes are candidates themselves; the collection is dated to when it
+ * was compiled, so its excerpts read as events of that session.
+ */
+const EXCERPT_COLLECTION_TITLES = "historical selections";
+
 async function candidateDocuments(topic: HistoryTopicDefinition, patterns: TopicPatterns): Promise<CandidateDocument[]> {
     const rows = await prisma.$queryRawUnsafe<{ id: string }[]>(
         `select id from "Document"
           where content <> ''
             and not (kind = any($3::text[]))
+            and not (title ~* $4)
             and (content ~* $1 or ($2::text is not null and content ~ $2::text))`,
         patterns.postgres.insensitive,
         patterns.postgres.sensitive,
         topic.excludeKinds,
+        EXCERPT_COLLECTION_TITLES,
     );
     if (rows.length === 0) return [];
 
@@ -664,7 +675,8 @@ async function officeContext(findings: PlacedFinding[]): Promise<string> {
         parts.push(
             "How these findings' documents describe the people they name (full name, then dated lines from those " +
             "documents). Use them only to give a named person their full name and the office they held on the " +
-            "event's date; an office a finding states comes first, and a line that states no office gives none.\n" +
+            "event's date; an office a finding states comes first, and a line that states no office gives none " +
+            "(the session rosters below may).\n" +
             blocks.join("\n"),
         );
     }
@@ -725,16 +737,18 @@ async function rosterTitles(findings: PlacedFinding[], text: string, credited: s
             const named = creditedKeys.has(nameKey(member.name)) || text.includes(member.name) ||
                 (last.length >= 4 && lastNames.has(last.toLowerCase()) && new RegExp(`\\b${parts[0]!.slice(0, 3)}`, "i").test(text));
             const offices = rosterOffices(member.positions);
-            if (named && offices.length) lines.set(`${session}:${nameKey(member.name)}`, `- ${member.name} (${session}th session): ${offices.join("; ")}`);
+            const span = `${sessionStartDate(session).toISOString().slice(0, 10)} to ${sessionEndDate(session).toISOString().slice(0, 10)}`;
+            if (named && offices.length) lines.set(`${session}:${nameKey(member.name)}`, `- ${member.name} (${session}th session, ${span}): ${offices.join("; ")}`);
         }
     }
     if (!lines.size) return "";
-    return "Official seat and office titles from each session's roster, as the contact page shows them. A roster " +
-        "shows the session as it last stood, so it may list an office taken after an event's date: use it for the " +
-        "exact wording of a seat or office the findings or the dated lines show someone holding then (\"Transfer " +
-        "Students Caucus Senator\", never \"Transfer Student Caucus representative\"), and for a senator's seat, but " +
-        "never to give someone an office before they took it. Spell names as the dated lines do where the roster " +
-        "differs.\n" +
+    return "Official seat and office titles from each session's roster, as the contact page shows them. Use a " +
+        "roster for the exact wording of a seat or office (\"Transfer Students Caucus Senator\", never \"Transfer " +
+        "Student Caucus representative\"). For an event dated within a roster's session, give a person named there " +
+        "the roster's office even when the dated lines state none (\"Introduced by: Paul Woo\" makes \"WSE Senator " +
+        "Paul Woo\"), unless the findings or dated lines show a different office then or that they took it after " +
+        "the event. Never use a roster for an event outside its session. Spell names as the dated lines do where " +
+        "the roster differs.\n" +
         [...lines.values()].join("\n");
 }
 

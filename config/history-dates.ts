@@ -56,6 +56,18 @@ export type ReviewedFindingDate = {
  */
 export const HISTORY_FINDING_DATES: ReviewedFindingDate[] = [
     {
+        // "SGA Meeting Agendas" is a scanned bundle with no date of its own.
+        // The Fall Retreat trainings sit in the spring 2017 reform deck
+        // ("Group A Reforms – March 14th", "committee changes for the 17/18
+        // year"), beside agendas dated 2/21/17 to 4/18/17.
+        documentId: "132a69b0-28b9-4901-a5d4-75c6c919419a",
+        quotePattern: /retreat|SARU\/Title IX/i,
+        date: "2017-03-14T12:00:00.000Z",
+        precision: "month",
+        note: "Dated to March 2017: the undated agenda bundle has this in the spring 2017 reform presentation, " +
+            "whose first reforms were set for March 14 and which plans for the 2017–18 year.",
+    },
+    {
         // "SGA Elected Positions 2026" carries no date of its own (the archive
         // has it as 2026), so it fell in a different year than the minutes
         // passing it and came out as a second event.
