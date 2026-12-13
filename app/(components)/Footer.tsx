@@ -23,6 +23,7 @@ export default function Footer() {
           <ScrollTopLink href="/about">About</ScrollTopLink>
           <ScrollTopLink href="/documents" prefetch={false}>Documents</ScrollTopLink>
           <ScrollTopLink href="/contact">Contact</ScrollTopLink>
+          <ScrollTopLink href="/attendance">Attendance</ScrollTopLink>
           <ScrollTopLink href="/discussion" prefetch={false}>Discussion</ScrollTopLink>
           <ScrollTopLink href="/history">History</ScrollTopLink>
         </nav>

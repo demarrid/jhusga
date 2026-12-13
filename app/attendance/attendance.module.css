@@ -1,0 +1,265 @@
+/*
+ * Page chrome comes from the contact page's module; this one holds what the
+ * registers need. Registers are wider than the contact directory's reading
+ * column, so each chapter is a single full-width column with its label on top.
+ */
+
+.chapter {
+  display: grid;
+  /* minmax(0, ...) lets a wide register scroll inside its box, not the page. */
+  grid-template-columns: minmax(0, 1fr);
+  gap: 2.5rem;
+  padding: clamp(3rem, 6vw, 5.5rem) max(6vw, 1.5rem);
+}
+
+.chapter:nth-of-type(even) {
+  background: #f6f8fa;
+}
+
+/*
+ * The contact page pins its chapter label in a side column. Here the label
+ * sits on top of full-width registers, where pinning it would leave it under
+ * the tables and over their headings as they scroll past, so it scrolls away.
+ */
+.chapter .sectionLabel {
+  position: static;
+}
+
+.intro {
+  gap: 1.5rem;
+  padding-bottom: 0;
+}
+
+.intro > p {
+  max-width: 52rem;
+  margin: 0 !important;
+}
+
+.intro > p a {
+  color: #002d72;
+  font-weight: 650;
+  text-decoration-color: #75aede;
+  text-underline-offset: 0.2em;
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem 1.4rem;
+  margin: 0;
+  padding: 0;
+  color: #34495f;
+  font-size: 0.8rem;
+  list-style: none;
+}
+
+.legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.register {
+  scroll-margin-top: 6rem;
+}
+
+.registerHeader {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.25rem 1.5rem;
+  padding-bottom: 0.85rem;
+  border-bottom: 2px solid #002d72;
+}
+
+.registerHeader h3 {
+  margin: 0;
+  color: #002d72;
+  font-family: var(--font-source-serif-4), Georgia, serif;
+  font-size: clamp(1.35rem, 2vw, 1.8rem);
+  font-weight: 520;
+  letter-spacing: -0.035em;
+}
+
+.registerHeader p {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  margin: 0;
+  color: #607286;
+  font-size: 0.8rem;
+}
+
+.chip {
+  margin-left: 0.25rem;
+}
+
+.scroller {
+  /* Positioned, so the hidden mark labels are clipped here, not by the page. */
+  position: relative;
+  overflow-x: auto;
+  outline-offset: 3px;
+}
+
+.table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 0.82rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.table th,
+.table td {
+  padding: 0.45rem 0.4rem;
+  border-bottom: 1px solid #dbe3eb;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.table thead th {
+  background: #ffffff;
+  color: #34495f;
+  font-size: 0.7rem;
+  font-weight: 680;
+  letter-spacing: 0.04em;
+  vertical-align: bottom;
+}
+
+.chapter:nth-of-type(even) .table thead th,
+.chapter:nth-of-type(even) .nameCell {
+  background: #f6f8fa;
+}
+
+/* The member column stays put while the meetings scroll under it. */
+.nameCell {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  min-width: 12rem;
+  padding-right: 1rem !important;
+  background: #ffffff;
+  text-align: left !important;
+  white-space: normal !important;
+}
+
+.table thead .nameCell {
+  z-index: 2;
+}
+
+.table tbody .nameCell {
+  font-weight: 600;
+}
+
+.nameCell a {
+  color: #002d72;
+  text-decoration-color: #9fc6e8;
+  text-underline-offset: 0.2em;
+}
+
+.nameCell small {
+  display: block;
+  color: #607286;
+  font-size: 0.72rem;
+  font-weight: 450;
+}
+
+.total {
+  width: 3.2rem;
+  color: #34495f;
+}
+
+.table td.total + td.meeting,
+.table th.total + th.meeting {
+  border-left: 1px solid #b4c3d1;
+}
+
+.flagged {
+  color: #a3261c !important;
+  font-weight: 700;
+}
+
+.meeting {
+  min-width: 2.4rem;
+}
+
+.groupRow th {
+  padding-top: 1.1rem !important;
+  color: #377ebc;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.07em;
+  text-align: left !important;
+  text-transform: uppercase;
+}
+
+/*
+ * The heading cell spans every column, so it is as wide as the table and has
+ * no room to stick; its label sticks instead, holding the cell's padding.
+ */
+.groupLabel {
+  position: sticky;
+  left: 0.4rem;
+  display: inline-block;
+}
+
+.table tbody tr:not(.groupRow):hover td,
+.table tbody tr:not(.groupRow):hover .nameCell {
+  background: #eaf3fb;
+}
+
+.mark {
+  display: inline-grid;
+  place-items: center;
+  min-width: 1.6rem;
+  height: 1.6rem;
+  padding: 0 0.3rem;
+  border-radius: 0.8rem;
+  font-size: 0.74rem;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.present {
+  background: #e1f0e6;
+  color: #1f6a3b;
+}
+
+.excused {
+  background: #fff1d6;
+  color: #8a5400;
+}
+
+.unexcused {
+  background: #fbe0dd;
+  color: #a3261c;
+}
+
+.incentive {
+  background: #e4ecfb;
+  color: #1d4f9c;
+}
+
+.blank {
+  color: #a7b4c2;
+}
+
+.visuallyHidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+@media (max-width: 600px) {
+  .chapter {
+    padding-inline: 1.25rem;
+  }
+
+  .nameCell {
+    min-width: 9rem;
+  }
+}

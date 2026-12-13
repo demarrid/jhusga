@@ -27,10 +27,10 @@ import type { DirectoryGroup } from "@/lib/directory";
  * blocks only when the other block is blank on that row, which is precisely
  * when it is a heading for the whole page rather than for one column.
  *
- * Nothing here is a vote count or an absence: the tallies are deliberately not
- * read. Who sits where is public record; how often they missed a meeting is
- * the Senate's business, and publishing it from a spreadsheet that is riddled
- * with #REF! errors would be indefensible anyway.
+ * Nothing here is a vote count or an absence: this tab's tallies are not read,
+ * because they are riddled with #REF! errors. Attendance itself comes from the
+ * later tabs, one register per body, which lib/attendance-records.ts reads for
+ * the /attendance page.
  */
 
 /** Column blocks, as [first, end) indices. Column F/G is the gutter. */

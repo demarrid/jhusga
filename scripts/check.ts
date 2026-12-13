@@ -50,6 +50,7 @@ const SUITES = [
     "activity",
     "bill-votes",
     "attendance",
+    "attendance-records",
     "cells",
     "cite",
     "contributors",
