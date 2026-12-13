@@ -28,6 +28,13 @@ import { canonicalPersonName } from "../lib/names";
 
 let failures = 0;
 
+check("a contact seat without a title cannot inherit a former chair role",
+    contactCredit("Sumire Sumi", [{
+        name: "Sumire Sumi", group: "senate", email: null,
+        positions: ["Chair of the Committee on Internal Affairs"],
+        seats: [{ group: "senate", path: [], title: null, offices: [], committees: ["Internal Affairs"], order: 1 }],
+    }]).full === "Sumire Sumi");
+
 const contactPeople = [
     { name: "Oluwanifemi Ayaji", group: "senate" as const, email: null, positions: ["Black and African-Origin Students Caucus Senator"] },
     { name: "Kayla Gonzalez", group: "senate" as const, email: null, positions: ["Hispanic/Latine Students Caucus Senator"] },

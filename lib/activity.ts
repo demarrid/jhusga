@@ -44,12 +44,12 @@ export function contactCredit(name: string, members: DirectoryMember[]): { name:
         ?? (candidates.length === 1 ? candidates[0] : undefined);
     if (!member) return { name, full: name };
     const fullName = author.length >= parts(member.name).length ? name : member.name;
-    const positions = member.seats?.length ? member.seats.flatMap(seat => {
-        const title = seat.title && /\b(?:president|senator|chair|secretary|treasurer|director|justice|representative|member)\b/i.test(seat.title)
-            ? seat.title
-            : member.positions.find(position => seat.title && position.startsWith(seat.title)) ?? member.positions[0];
-        return [title, ...seat.offices].filter((position): position is string => !!position);
-    }) : member.positions;
+    // Match the title and offices shown for each Contact row. Committee
+    // membership alone does not confer an office.
+    const positions = member.seats?.length
+        ? member.seats.flatMap(seat => [seat.title, ...seat.offices])
+            .filter((position): position is string => !!position)
+        : member.positions;
     const offices = [...new Set(positions)].map(position => member.group === "executive"
         && /^(President|Vice President|Secretary|Treasurer)$/.test(position) ? `Student Body ${position}` : position);
     return { name: fullName, full: offices.length ? `${offices.join(" and ")} ${fullName}` : fullName };
