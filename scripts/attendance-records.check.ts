@@ -70,6 +70,12 @@ const registers = parseAttendanceRegisters(WORKBOOK);
 const keys = registers.map((register) => register.key);
 
 console.log("attendance registers");
+const filtered = parseAttendanceRegisters(WORKBOOK, (name) => name === "Kai Martin");
+check("only bodies with directory members remain", filtered.length === 1 && filtered[0]?.key === "gbm");
+check("Jason Yu is omitted while the listed senator keeps his marks",
+    filtered[0]?.rows.length === 1 && filtered[0].rows[0]?.name === "Kai Martin" &&
+    filtered[0].rows[0].marks.join() === "present,half-excused,present");
+check("an empty directory shows nobody", parseAttendanceRegisters(WORKBOOK, () => false).length === 0);
 check(
     "bodies come out executive, then legislative (GBM first), then judiciary",
     JSON.stringify(keys) ===

@@ -159,7 +159,11 @@ export function meetingLabel(heading: string): string {
 }
 
 /** One tab's register, or null when the tab is not a register at all. */
-export function parseRegister(tab: string, text: string): AttendanceTable | null {
+export function parseRegister(
+    tab: string,
+    text: string,
+    includeMember?: (name: string) => boolean,
+): AttendanceTable | null {
     const body = bodyForTab(tab);
     if (!body) return null;
 
@@ -191,10 +195,13 @@ export function parseRegister(tab: string, text: string): AttendanceTable | null
             continue;
         }
 
+        const name = `${first} ${last}`.replace(/\s+/g, " ").trim();
+        if (includeMember && !includeMember(name)) continue;
+
         members.push({
             cells,
             row: {
-                name: `${first} ${last}`.replace(/\s+/g, " ").trim(),
+                name,
                 position: hasPosition ? tidyPosition(cells[2] ?? "") : null,
                 group,
                 marks: [],
@@ -239,7 +246,10 @@ function recorded(table: AttendanceTable): number {
  * then the Judiciary. When two tabs claim one body, the one with more
  * attendance recorded wins, and on a tie the later tab.
  */
-export function parseAttendanceRegisters(content: string): AttendanceTable[] {
+export function parseAttendanceRegisters(
+    content: string,
+    includeMember?: (name: string) => boolean,
+): AttendanceTable[] {
     const tabs = content.split(`\n${SHEET_BREAK}`).slice(1);
     const byBody = new Map<string, { table: AttendanceTable; order: number }>();
 
@@ -249,7 +259,7 @@ export function parseAttendanceRegisters(content: string): AttendanceTable[] {
         const body = bodyForTab(name);
         if (!body) continue;
 
-        const table = parseRegister(name, breakAt === -1 ? "" : chunk.slice(breakAt + 1));
+        const table = parseRegister(name, breakAt === -1 ? "" : chunk.slice(breakAt + 1), includeMember);
         if (!table || table.rows.length === 0) continue;
 
         const held = byBody.get(table.key);

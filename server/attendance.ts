@@ -13,7 +13,9 @@ import {
 } from "@/lib/attendance-records";
 import { nameKey } from "@/lib/contributors";
 import { demoModeEnabled } from "@/lib/data-mode";
+import { isEmptySeat } from "@/lib/directory";
 import { prisma } from "@/lib/prisma";
+import { getContactDirectory } from "@/server/contact";
 
 export type AttendancePerson = AttendanceRow & { id: string | null };
 
@@ -34,7 +36,7 @@ export type SessionAttendance = {
     registers: AttendanceRegister[];
 };
 
-const cachedAttendance = unstable_cache(loadAttendance, ["session-attendance-v1"], {
+const cachedAttendance = unstable_cache(loadAttendance, ["session-attendance-v2"], {
     tags: [ARCHIVE_CACHE_TAG],
     revalidate: DIRECTORY_CACHE_SECONDS,
 });
@@ -69,22 +71,19 @@ async function loadAttendance(session: number): Promise<SessionAttendance> {
         orderBy: { driveModifiedTime: "desc" },
     });
 
+    const { members } = await getContactDirectory(session);
+    const ids = new Map(
+        members.filter((member) => !isEmptySeat(member.name)).map((member) => [nameKey(member.name), member.id]),
+    );
+    const inDirectory = (name: string) => ids.has(nameKey(name));
+
     const workbooks = candidates
         .filter((doc) => isAttendanceSheetName(doc.title) && !isPracticeSheetName(doc.title))
-        .map((doc) => ({ doc, registers: parseAttendanceRegisters(doc.content) }))
+        .map((doc) => ({ doc, registers: parseAttendanceRegisters(doc.content, inDirectory) }))
         .filter(({ registers }) => registers.length > 0);
 
     const chosen = workbooks[0];
     if (!chosen) return { sessionNumber: session, source: null, registers: [] };
-
-    const names = [
-        ...new Set(chosen.registers.flatMap((table) => table.rows.map((row) => nameKey(row.name)))),
-    ];
-    const affiliates = await prisma.hopkinsAffiliate.findMany({
-        where: { nameKey: { in: names } },
-        select: { id: true, nameKey: true },
-    });
-    const ids = new Map(affiliates.map((row) => [row.nameKey, row.id]));
 
     return {
         sessionNumber: session,
