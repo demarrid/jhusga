@@ -59,7 +59,7 @@ import { canonicalPersonName } from "@/lib/names";
 // cache key on every request. Explicit dates remain useful for archive previews.
 const cachedRecentActivity = unstable_cache(
     () => loadRecentActivity(new Date()),
-    ["recent-activity-v7"],
+    ["recent-activity-v8"],
     { tags: [ARCHIVE_CACHE_TAG], revalidate: ARCHIVE_CACHE_SECONDS },
 );
 
@@ -68,12 +68,10 @@ export async function getRecentActivity(now?: Date): Promise<ActivityLane[]> {
     const result = now ? await loadRecentActivity(now) : await cachedRecentActivity();
     // Run directory caching outside the activity cache: Next bypasses nested
     // unstable_cache reads. Clone before enriching the cached base cards.
-    const lanes = structuredClone(result.lanes);
-    await attachPositions(lanes, result.sessions);
+    const lanes = structuredClone(result);
+    await attachPositions(lanes);
     return lanes;
 }
-
-type CreditSession = { id: string; sessionNumber: number | null };
 
 /**
  * The ids of the bills and resolutions that passed: the same reading of the
@@ -212,7 +210,7 @@ async function loadPassage(now: Date) {
     return { minutes, legislation, passedOn, undatedPassage };
 }
 
-async function loadRecentActivity(now: Date): Promise<{ lanes: ActivityLane[]; sessions: CreditSession[] }> {
+async function loadRecentActivity(now: Date): Promise<ActivityLane[]> {
     const { minutes, legislation, passedOn, undatedPassage } = await loadPassage(now);
 
     const grouped: Record<ActivityLaneId, { card: ActivityCard; when: number }[]> = {
@@ -291,8 +289,8 @@ async function loadRecentActivity(now: Date): Promise<{ lanes: ActivityLane[]; s
         return cards.length ? [{ ...lane, cards }] : [];
     });
 
-    const sessions = await attachAuthors(lanes);
-    return { lanes, sessions };
+    await attachAuthors(lanes);
+    return lanes;
 }
 
 /**
@@ -344,7 +342,7 @@ function toCard(
  */
 async function attachAuthors(
     lanes: ActivityLane[],
-): Promise<CreditSession[]> {
+): Promise<void> {
     const legislationIds = lanes
         .filter((lane) => lane.id !== "meetings")
         .flatMap((lane) => lane.cards.map((card) => card.id));
@@ -409,41 +407,26 @@ async function attachAuthors(
             if (card && owner) card.authors = owner;
         }
     }
-
-    // Resolve offices against the document's session. The browser measures
-    // expanded multi-person credits before choosing whether to display them.
-    const credited = lanes.flatMap(lane => lane.cards)
-        .filter(card => card.authors
-            && card.authors !== "Writing credit not verified");
-    if (!credited.length) return [];
-    return prisma.document.findMany({
-        where: { id: { in: credited.map(card => card.id) } },
-        select: { id: true, sessionNumber: true },
-    });
 }
 
-async function attachPositions(lanes: ActivityLane[], sessions: CreditSession[]): Promise<void> {
+async function attachPositions(lanes: ActivityLane[]): Promise<void> {
     const credited = lanes.flatMap(lane => lane.cards)
         .filter(card => card.authors && card.authors !== "Writing credit not verified");
-    const sessionById = new Map(sessions.map(document => [document.id, document.sessionNumber]));
-    const directories = await Promise.all([...new Set(sessions.map(document => document.sessionNumber))]
-        .filter((session): session is number => session !== null)
-        .map(async session => [session, await getContactDirectory(session)] as const));
-    // A roster can misspell someone the archive already knows -- the 114th's
-    // lists "Shreemman Patel" -- so read its names through the same reviewed
-    // aliases the credits were resolved with.
-    const membersBySession = new Map(directories.map(([session, directory]) => [session,
-        directory.members.map(member => ({ ...member, name: canonicalPersonName(member.name) }))]));
+    if (!credited.length) return;
+
+    // Even older cards show current roles from the same listing as /contact.
+    const directory = await getContactDirectory();
+    const members = directory.members.map(member => ({
+        ...member,
+        name: canonicalPersonName(member.name),
+    }));
     for (const card of credited) {
-        const session = sessionById.get(card.id);
-        if (session == null) continue;
         const names = card.authors.split(", ");
-        const credits = names.map(name => contactCredit(name, membersBySession.get(session) ?? []));
+        const credits = names.map(name => contactCredit(name, members));
         card.authors = credits.map(credit => credit.name).join(", ");
         const expanded = credits.map(credit => credit.full).join("; ");
         if (expanded !== card.authors) card.authorsWithPositions = expanded;
     }
-
 }
 
 function demoActivity(now: Date): ActivityLane[] {
