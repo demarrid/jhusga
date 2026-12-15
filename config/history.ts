@@ -429,6 +429,36 @@ export type ReviewedFinding = {
  */
 export const REVIEWED_FINDINGS: ReviewedFinding[] = [
     {
+        documentId: "b422ee48-73b1-4ada-9254-8afcc42902e8",
+        quotePattern: /Real Representation|50-day preview/i,
+        quote: "Demarri: I present to you Real Representation.\n\nThis is quite a substantive proposed change, so I'm giving you a 50-day preview before I present this for First Reading",
+        summary: "Senator Demarri Dosunmu gave the Senate a preview of Real Representation ahead of its planned first reading.",
+        thread: "governing",
+        kind: "discussion",
+        weight: 2,
+        reason: "The December 8 minutes distinguish this preview from the later first reading.",
+    },
+    {
+        documentId: "9b451c02-dee3-4176-b15f-95e47c2e317d",
+        quotePattern: /First Reading|Real Representation/i,
+        quote: "Presented for **First Reading** this **26th** day of **January** in the year **2027**",
+        summary: "The Real Representation bill lists January 26, 2027 as the planned first reading of Senator Demarri Dosunmu’s proposed constitutional amendment.",
+        thread: "governing",
+        kind: "legislation",
+        weight: 2,
+        reason: "The advance date on the bill alone cannot confirm that the reading took place.",
+    },
+    {
+        documentId: "7c32ef98-3681-42f7-b233-0f990d2a111b",
+        quotePattern: /Put proposed language|Consent Agenda/i,
+        quote: "all Bills in a Consent Agenda be sent as uneditable, fixed files to the Presiding Officer of the Senate Meeting no less than forty-eight (48) hours before the Senate Meeting, but also that the Presiding Officer of a Senate Meeting notify all Legislative Members of the Bills in the Consent Agenda of a Senate Meeting no less than twenty-four (24) hours before the Senate Meeting",
+        summary: "The Consent Agenda Implementation bill would require fixed copies of bills at least 48 hours before the meeting and notice to legislators at least 24 hours in advance.",
+        thread: "governing",
+        kind: "legislation",
+        weight: 2,
+        reason: "The revised bill spells out the procedure in its own text.",
+    },
+    {
         documentId: "d1592e53-4638-49a0-8d4a-92a45f133653",
         quotePattern: /Peter Jackson is technically impeached/,
         quote: "Peter Jackson is technically impeached due to attendance issues.",

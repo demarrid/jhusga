@@ -15,6 +15,7 @@ import {
     historyLabel,
     headingSession,
     historySpanLabel,
+    isUpcoming,
     isTitledSurname,
     legislationOutcome,
     matchesTopic,
@@ -27,6 +28,11 @@ import {
 } from "../lib/history";
 
 const topic = historyTopic("sexual-violence");
+const reading = new Date("2027-01-26T17:00:00Z");
+assert.ok(isUpcoming(reading, new Date("2027-01-26T04:59:59Z")));
+assert.ok(!isUpcoming(reading, new Date("2027-01-26T05:00:00Z")));
+assert.ok(!isUpcoming(null, reading));
+
 assert.ok(topic, "the sexual violence topic is registered");
 const patterns = topicPatterns(topic);
 const threadIds = topic.threads.map((thread) => thread.id);

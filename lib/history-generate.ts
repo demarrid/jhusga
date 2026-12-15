@@ -428,7 +428,7 @@ Rules:
 - ${topic.peopleRule ?? DEFAULT_PEOPLE_RULE}${topicRules(topic.extractionRules)}
 
 Fields:
-- "summary": one neutral sentence in the past tense, under 30 words, saying who did what.
+- "summary": one neutral sentence under 30 words. Use past tense for completed acts. A date printed on an advance bill only identifies a planned reading. Distinguish previews from actual readings.
 - "quote": copied EXACTLY, character for character, from the document: a full sentence or clause showing the finding. Never join separate passages or fix typos.
 - "date": when this happened, if the text states it, as YYYY-MM-DD, YYYY-MM, or YYYY. null when the text gives no date for it.
 - "thread": a thread id from the list.
@@ -572,6 +572,7 @@ Rules:
 - An event is one thing that happened: one piece of legislation from introduction to vote, one program, one statement, one presentation. Do not bundle unrelated things because they share a month.
 - Every finding belongs to exactly one event. Leave a finding out only if it is plainly off-topic.
 - A finding with "recountedIn" comes from a document written that much later, looking back -- a history, a training or retreat presentation, a report, an article recalling the past. Whenever other findings here record the same thing nearer the time, it joins their event, even though its date is coarser or a little off; it is never a second event for something already recorded. It makes an event of its own only when nothing else here records the same thing.
+- Keep previews separate from scheduled readings. Describe scheduled actions as planned in the title, label and prose unless the record confirms they happened.
 - Keep the findings' hedging. Something only considered, proposed, planned, or brainstormed stays that in the title, label, and prose -- never "developed", "created", or "launched" -- and is a discussion of weight 1 unless a finding records it happening.${topicRules(topic.mergeRules)}
 - "title": under 12 words, sentence case, no final period, naming what happened. Never say whether legislation passed or failed; that is shown separately from the record.
 - "label": at most four words, for a crowded timeline: what kind of thing it was, in the SGA's own short names, e.g. "New SBP", "CSE constitution update", "Petition", "Survivor fund bill". The title's rules apply.
@@ -897,9 +898,14 @@ function withReviewedFindings(document: CandidateDocument, findings: HistoryFind
         if (reviewed.documentId !== document.id) continue;
         const correction = { summary: reviewed.summary, thread: reviewed.thread, kind: reviewed.kind, weight: reviewed.weight };
         const index = result.findIndex((finding) => reviewed.quotePattern.test(finding.quote));
+        const anchored = findQuote(document.content, reviewed.quote);
         if (index >= 0) {
-            result = result.map((finding, at) => (at === index ? { ...finding, ...correction } : finding));
-        } else if (findQuote(document.content, reviewed.quote)) {
+            result = result.map((finding, at) => {
+                if (at !== index) return finding;
+                if (findQuote(document.content, finding.quote)) return { ...finding, ...correction };
+                return anchored ? { ...finding, ...correction, quote: reviewed.quote } : finding;
+            });
+        } else if (anchored) {
             result = [...result, { ...correction, quote: reviewed.quote, statedDate: null, involvement: "sga", outcomeClaim: "" }];
         }
     }
@@ -1196,7 +1202,9 @@ export async function generateHistoryTopic(slug: string, options: HistoryRunOpti
         const row = cached.get(document.id);
         if (!row || row.status !== "found" || row.promptHash !== findingHash(extractHash, document)) continue;
         const datable = { ...document, datedOnlyTo: coarse.get(document.id) };
-        withReviewedFindings(document, row.findings as HistoryFindingItem[]).forEach((finding, index) => {
+        const extracted = row.findings as HistoryFindingItem[];
+        const findings = slug === "sga" ? withReviewedFindings(document, extracted) : extracted;
+        findings.forEach((finding, index) => {
             const { date, precision, until } = resolveFindingDate(finding.statedDate, datable, finding.quote);
             placed.push({ ...finding, key: `${document.id}:${index}`, document, date, precision, until });
         });

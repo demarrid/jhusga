@@ -562,6 +562,12 @@ export function historyDateLabel(
     }
 }
 
+const calendarDay = new Intl.DateTimeFormat("sv-SE", { timeZone: "America/New_York" });
+
+export function isUpcoming(start: Date | null, now: Date): boolean {
+    return start !== null && calendarDay.format(start) > calendarDay.format(now);
+}
+
 export function historySpanLabel(
     start: Date | null,
     end: Date | null,

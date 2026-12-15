@@ -12,7 +12,7 @@ import {
 import { sessionOrdinal } from "@/config/session";
 import { truncateAtWord } from "@/lib/cite";
 import { formatDate } from "@/lib/dates";
-import { academicYearKey, academicYearLabel, eventLabel, eventSummary, historySpanLabel } from "@/lib/history";
+import { academicYearKey, academicYearLabel, eventLabel, eventSummary, historySpanLabel, isUpcoming } from "@/lib/history";
 import JsonLd from "@/app/(components)/JsonLd";
 import { SITE_NAME, absoluteUrl, breadcrumbJsonLd, organizationJsonLd, pageMetadata } from "@/lib/seo";
 import { getHistoryTimeline, type HistoryEventRecord, type HistoryTimeline } from "@/server/history";
@@ -41,7 +41,7 @@ export async function generateMetadata({ params, searchParams }: PageProps<"/his
     const shared = typeof event === "string" ? events.find((record) => record.id === event) : undefined;
     if (shared) {
         const metadata = pageMetadata({
-            title: `${shared.title} · ${topic.title}`,
+            title: `${isUpcoming(shared.occurredAt, new Date()) ? "Upcoming · " : ""}${shared.title} · ${topic.title}`,
             description: eventSummary(shared.content) || topic.description,
             path,
         });
@@ -127,7 +127,11 @@ export default async function HistoryTopicPage({ params, searchParams }: PagePro
     const timeline = await getHistoryTimeline(slug);
     if (!timeline) notFound();
 
-    const { topic, events, status, generatedAt, documentCount } = timeline;
+    const now = new Date();
+    const { topic, status, generatedAt, documentCount } = timeline;
+    const events = timeline.events.map((record) => isUpcoming(record.occurredAt, now)
+        ? { ...record, title: `Upcoming · ${record.title}`, label: `Upcoming · ${eventLabel(record.label, record.title)}`, outcome: "" as const }
+        : { ...record, label: eventLabel(record.label, record.title) });
     const threadColor = new Map(topic.threads.map((thread) => [thread.id, thread.color]));
     const threadLabel = new Map(topic.threads.map((thread) => [thread.id, thread.label]));
 
@@ -143,7 +147,7 @@ export default async function HistoryTopicPage({ params, searchParams }: PagePro
             precision: record.datePrecision,
             dateLabel: historySpanLabel(record.occurredAt, record.endedAt, record.datePrecision, { short: true }),
             title: record.title,
-            label: eventLabel(record.label, record.title),
+            label: record.label,
             summary: truncateAtWord(eventSummary(record.content), 180),
             thread: record.thread,
             kind: record.kind,
@@ -165,7 +169,7 @@ export default async function HistoryTopicPage({ params, searchParams }: PagePro
 
     return (
         <main className={styles.page}>
-            <JsonLd data={timelineJsonLd(timeline)} />
+            <JsonLd data={timelineJsonLd({ ...timeline, events })} />
             <header className={styles.pageHeader}>
                 <Link href="/history">← History</Link>
                 <div>
