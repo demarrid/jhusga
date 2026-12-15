@@ -32,6 +32,7 @@
 }
 
 .pageHeader h1 {
+  overflow-wrap: anywhere;
   margin: 0;
   font-family: var(--font-source-serif-4), Georgia, serif;
   /* Page titles share one restrained scale across the redesigned site. */
@@ -77,6 +78,27 @@
 
 .lineage a {
   color: #164f87;
+  text-underline-offset: 0.2em;
+}
+
+.browse {
+  max-width: 78rem;
+  margin: 1.5rem auto 0;
+}
+
+.browse summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.browse nav {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  gap: 0.75rem 1rem;
+  margin-top: 1rem;
+  color: #002d72;
+  font-size: 0.9rem;
+  text-decoration: underline;
   text-underline-offset: 0.2em;
 }
 

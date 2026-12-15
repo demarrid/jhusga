@@ -28,7 +28,8 @@ import { documentSections } from "@/lib/outline";
 import { meetingOutline } from "@/lib/meeting-outline";
 import { relevantDocuments, uniqueUnresolvedLinks } from "@/lib/relevant-documents";
 import { blockSectionIds } from "@/lib/render";
-import { pageMetadata } from "@/lib/seo";
+import JsonLd from "@/app/(components)/JsonLd";
+import { absoluteUrl, breadcrumbJsonLd, pageMetadata } from "@/lib/seo";
 import { documentPath } from "@/lib/document-path";
 
 import styles from "../document-detail.module.css";
@@ -137,7 +138,22 @@ export async function DocumentPageBody({ documentId, version, comparing = false 
         : document.restatement;
 
     return (
-        <main className={styles.page}>
+        <div className={styles.page}>
+          {!version && !comparing && <JsonLd data={{
+              "@type": "WebPage",
+              name: document.title,
+              url: absoluteUrl(documentPath(document)),
+              breadcrumb: breadcrumbJsonLd([
+                  { name: "Documents", path: "/documents" },
+                  { name: document.title, path: documentPath(document) },
+              ]),
+              mainEntity: {
+                  "@type": "DigitalDocument",
+                  name: document.title,
+                  genre: documentKindLabel(document.kind, document.meetingRole),
+                  dateModified: updatedAt?.toISOString(),
+              },
+          }} />}
           <DocumentUpdateBanner key={documentId + view.latest.id} documentId={documentId} latestVersionId={view.latest.id} />
           <header className={styles.masthead}>
             <DocumentBackLink className={styles.backLink} />
@@ -428,7 +444,7 @@ export async function DocumentPageBody({ documentId, version, comparing = false 
                     </DoubleStickyHolder>
                 </aside>
             </div>
-        </main>
+        </div>
     );
 }
 

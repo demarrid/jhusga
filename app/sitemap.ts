@@ -2,8 +2,8 @@ import type { MetadataRoute } from "next";
 import { unstable_cache } from "next/cache";
 
 import { ARCHIVE_CACHE_SECONDS, ARCHIVE_CACHE_TAG, FORUM_CACHE_TAG } from "@/lib/archive-cache";
-import { getDocuments } from "@/server/documents";
-import { documentPath } from "@/lib/document-path";
+import { getDocumentKindsInUse, getDocuments } from "@/server/documents";
+import { documentListPath, documentPath } from "@/lib/document-path";
 import { getHistoryTopics } from "@/server/history";
 import { getPosts } from "@/server/forum";
 import { prisma } from "@/lib/prisma";
@@ -50,7 +50,9 @@ async function entries() {
 }
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-    const [[documents, posts], historyTopics] = await Promise.all([entries(), getHistoryTopics()]);
+    const [[documents, posts], historyTopics, current, archive] = await Promise.all([
+        entries(), getHistoryTopics(), getDocumentKindsInUse(), getDocumentKindsInUse("all"),
+    ]);
     // A timeline changes when it is recomputed, so that is its modification date.
     const historyUpdated = historyTopics
         .map((summary) => summary.generatedAt?.getTime() ?? 0)
@@ -60,6 +62,9 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
         { url: "/", changeFrequency: "weekly", priority: 1 },
         { url: "/about", changeFrequency: "monthly", priority: 0.8 },
         { url: "/documents", changeFrequency: "daily", priority: 0.9 },
+        { url: documentListPath(true) },
+        ...current.map(({ kind }) => ({ url: documentListPath(false, kind) })),
+        ...archive.map(({ kind }) => ({ url: documentListPath(true, kind) })),
         {
             url: "/history",
             lastModified: historyUpdated > 0 ? new Date(historyUpdated) : undefined,
@@ -102,6 +107,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     const base = siteUrl();
     return [...fixed, ...documentEntries, ...postEntries].map((entry) => ({
         ...entry,
-        url: new URL(entry.url, base).toString(),
+        // Next inserts loc verbatim into XML, including query separators.
+        url: new URL(entry.url, base).toString().replaceAll("&", "&amp;"),
     }));
 }

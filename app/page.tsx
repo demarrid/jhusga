@@ -5,7 +5,8 @@ import { getRecentActivity } from "@/server/activity";
 import HeroBackground from "@/app/(components)/HeroBackground";
 import RecentCarousel from "@/app/(components)/RecentCarousel";
 import styles from "@/app/home.module.css";
-import { UNOFFICIAL_NOTICE, pageMetadata } from "@/lib/seo";
+import JsonLd from "@/app/(components)/JsonLd";
+import { SITE_NAME, SITE_TITLE, UNOFFICIAL_NOTICE, absoluteUrl, organizationJsonLd, pageMetadata } from "@/lib/seo";
 
 /** The same paragraph the page opens with under "About the SGA". */
 const ABOUT_THE_SGA =
@@ -16,7 +17,7 @@ const ABOUT_THE_SGA =
 
 // No title: the home page carries the site's full name from the root layout.
 export const metadata: Metadata = pageMetadata({
-  description: `Unofficial, student-run site. ${ABOUT_THE_SGA}`,
+  description: "Search Student Government Association meeting minutes, bills, resolutions and voting records. Explore attendance and policy history in this independent student archive.",
   path: "/",
 });
 
@@ -29,6 +30,14 @@ export default async function Home() {
 
   return (
     <div className={styles.page}>
+      <JsonLd data={{
+        "@type": "WebSite",
+        url: absoluteUrl("/"),
+        name: SITE_NAME,
+        alternateName: SITE_TITLE,
+        description: metadata.description,
+        publisher: organizationJsonLd(),
+      }} />
       <section className={styles.hero}>
         {/* A row of its own across the hero, above the title and the carousel. */}
         <a className={styles.noticeLink} href={UNOFFICIAL_NOTICE.url} target="_blank" rel="noopener noreferrer">

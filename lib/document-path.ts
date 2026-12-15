@@ -1,3 +1,11 @@
+/** Keep browse links, canonicals and the sitemap in the same query order. */
+export function documentListPath(allSessions: boolean, kind?: string): string {
+    const params = new URLSearchParams();
+    if (kind) params.set("kind", kind);
+    if (allSessions) params.set("archive", "1");
+    return params.size ? `/documents?${params}` : "/documents";
+}
+
 /**
  * Where the site links a document. Pure, so client components can use it;
  * the slugs themselves are assigned in lib/slugs.ts.

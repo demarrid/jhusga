@@ -187,5 +187,5 @@ export function breadcrumbJsonLd(trail: { name: string; path: string }[]) {
  * JSON parsers read `<` as the same character.
  */
 export function serializeJsonLd(data: object): string {
-    return JSON.stringify({ "@context": "https://schema.org", ...data }).replace(/</g, "\u003c");
+    return JSON.stringify({ "@context": "https://schema.org", ...data }).replace(/</g, "\\u003c");
 }

@@ -22,7 +22,7 @@ import { joinFilterValues, parseFilterValues } from "@/lib/document-filters";
 import { defaultDocumentSort, parseDocumentSort } from "@/lib/document-sort";
 import { documentKindLabel, isDocumentCategory } from "@/lib/kinds";
 import { SESSION_LABEL, pageMetadata } from "@/lib/seo";
-import { documentPath } from "@/lib/document-path";
+import { documentListPath, documentPath } from "@/lib/document-path";
 import { CORRECTIONS_EMAIL, CORRECTIONS_MAILTO } from "@/lib/site-contact";
 
 import DocumentResults from "./DocumentResults";
@@ -35,15 +35,12 @@ export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
 const DOCUMENTS_DESCRIPTION =
-  `Every public record of the SGA, searchable in full: meeting ` +
-  `agendas and minutes, legislation, the Constitution and Bylaws, and reports ` +
-  `from the ${SESSION_LABEL} and the sessions before it.`;
+  "Search Student Government Association records across all sessions, including meeting agendas, minutes, legislation, reports, the Constitution and Bylaws.";
 
 /**
  * A search is worth sharing as a search. The query or kind goes in the title
  * so a pasted link reads as "Senate minutes" rather than as the archive's
- * front page; everything else is the same description, because the filters
- * do not change what the page is for.
+ * front page. Only populated categories get their own indexable pages.
  */
 export async function generateMetadata({
   searchParams,
@@ -67,18 +64,23 @@ export async function generateMetadata({
     });
   }
 
-  if (kindLabel) {
+  const all = archive === "1";
+  if (kindLabel && kind) {
+    const available = await getDocumentKindsInUse(all ? "all" : SESSION_NUMBER);
     return pageMetadata({
-      title: `${kindLabel} · Documents`,
-      description: `${kindLabel} from ${scope} of the SGA. ${DOCUMENTS_DESCRIPTION}`,
-      path: `/documents?kind=${encodeURIComponent(kind!)}`,
+      title: `${kindLabel} · ${all ? "All sessions" : SESSION_LABEL}`,
+      description: `Browse ${kindLabel} records from ${scope} of the Student Government Association. Search the full text and open individual documents.`,
+      path: documentListPath(all, kind),
+      noIndex: !available.some(entry => entry.kind === kind),
     });
   }
 
   return pageMetadata({
-    title: "Documents",
-    description: DOCUMENTS_DESCRIPTION,
-    path: "/documents",
+    title: all ? "Documents · All sessions" : `Documents · ${SESSION_LABEL}`,
+    description: all ? DOCUMENTS_DESCRIPTION :
+      `Search the ${SESSION_LABEL} of the Student Government Association for meeting minutes, agendas, bills, resolutions and governing documents.`,
+    path: documentListPath(all),
+    noIndex: kinds.length > 0,
   });
 }
 
@@ -145,6 +147,7 @@ export default async function Documents({
     archive === "1" ? archive : undefined,
   ].filter(Boolean).length;
 
+  const selectedKind = kind.length === 1 ? kind[0] : undefined;
   const listHeading =
     filterCount === 0
       ? "All documents"
@@ -181,13 +184,13 @@ export default async function Documents({
   const initialSearchMode = mode === "ask" ? "ask" : "find";
 
   return (
-    <main className={styles.page}>
+    <div className={styles.page}>
       <header className={styles.pageHeader}>
-        <p>The {sessionOrdinal(SESSION_NUMBER)} session</p>
+        <p>{session === "all" ? "All sessions" : `The ${SESSION_LABEL}`}</p>
         <div>
           <div className={styles.titleRow}>
             {manualSyncEnabled() && <SyncButton />}
-            <h1>Documents</h1>
+            <h1>{selectedKind && isDocumentCategory(selectedKind) ? documentKindLabel(selectedKind) : "Documents"}</h1>
           </div>
           <p>Search meetings, legislation, governing documents, and the public record of the SGA.</p>
         </div>
@@ -230,6 +233,18 @@ export default async function Documents({
             />
           </Suspense>
 
+          <details className={styles.browse}>
+            <summary>Browse documents by type</summary>
+            <nav aria-label="Document types">
+              <Link prefetch={false} href="/documents">All types · {SESSION_LABEL}</Link>
+              <Link prefetch={false} href={documentListPath(true)}>All types · All sessions</Link>
+              {kinds.map(({ kind, count }) => (
+                <Link key={kind} prefetch={false} href={documentListPath(session === "all", kind)}>
+                  {documentKindLabel(kind)} ({count})
+                </Link>
+              ))}
+            </nav>
+          </details>
           <section className={styles.catalogue} aria-labelledby="document-list-heading">
             <div className={styles.catalogueHeading}>
               <div>
@@ -264,6 +279,6 @@ export default async function Documents({
           </section>
         </DocumentQueryProvider>
       </div>
-    </main>
+    </div>
   );
 }
