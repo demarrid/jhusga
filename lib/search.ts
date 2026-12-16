@@ -1,3 +1,4 @@
+import { listedOnly, unlistedIds } from "@/lib/document-listing";
 import { createHash } from "node:crypto";
 
 import {
@@ -353,6 +354,7 @@ async function rosterPassages(
     const rows = await prisma.document.findMany({
         where: {
             NOT: { content: "" },
+            ...listedOnly(),
             duplicateOfId: null,
             ...(scope === "all" ? {} : { sessionNumber: SESSION_NUMBER }),
             OR: [
@@ -399,7 +401,7 @@ async function rosterPassages(
 /** Put the archived voting register ahead of bill prose for status questions. */
 async function votingRecordPassages(scope: SearchScope, terms: string[]): Promise<RetrievedPassage[]> {
     const documents = await prisma.document.findMany({
-        where: {reviewState: "published", ...(scope === "all" ? {} : {sessionNumber: SESSION_NUMBER}),
+        where: {...listedOnly(), reviewState: "published", ...(scope === "all" ? {} : {sessionNumber: SESSION_NUMBER}),
             OR: [{driveFileId: PREFERRED_VOTING_RECORD_FILE}, {title: {contains: "Bill Voting Records", mode: "insensitive"}}]},
         select: {id: true, title: true, displayTitle: true, kind: true, sessionNumber: true, contentHash: true, content: true, datedAt: true, driveCreatedTime: true},
     });
@@ -458,6 +460,7 @@ async function rankedPassages(
     // otherwise generic motion handouts can fill all 240 candidate slots
     // before a passage naming the person is ever considered.
     const termQueries = tsQueriesFor(terms);
+    const hidden = unlistedIds();
 
     return prisma.$queryRaw<CandidateRow[]>`
         SELECT
@@ -489,6 +492,7 @@ async function rankedPassages(
         WHERE to_tsvector('english', p."heading" || ' ' || p."content") @@ q.query
             -- A filed copy would only repeat the kept text's passages.
             AND d."duplicateOfId" IS NULL
+            ${hidden.length ? Prisma.sql`AND d.id NOT IN (${Prisma.join(hidden)})` : Prisma.empty}
             ${sessionClause}
             ${documentClause}
         ORDER BY rank DESC
@@ -523,6 +527,7 @@ async function datedDocuments(scope: SearchScope): Promise<DatedDocument[]> {
     const rows = await prisma.document.findMany({
         where: {
             NOT: { content: "" },
+            ...listedOnly(),
             duplicateOfId: null,
             ...(scope === "all" ? {} : { sessionNumber: SESSION_NUMBER }),
         },
@@ -607,7 +612,7 @@ export type Retrieval = {
  */
 async function newestGuidingIds(): Promise<Set<string>> {
     const rows = await prisma.document.findMany({
-        where: { kind: { in: [...COMPARABLE_KINDS] }, NOT: { content: "" } },
+        where: { ...listedOnly(), kind: { in: [...COMPARABLE_KINDS] }, NOT: { content: "" } },
         select: {
             id: true,
             title: true,
@@ -901,6 +906,7 @@ export async function sourceDocumentsForQuestion(
 async function rosterSourceDocuments(): Promise<ReadingDocument[]> {
     const rows = await prisma.document.findMany({
         where: {
+            ...listedOnly(),
             sessionNumber: SESSION_NUMBER,
             kind: { in: ["directory", "attendance"] },
         },
@@ -1354,6 +1360,7 @@ async function tryMembershipAnswer(
 
     const meta = await prisma.document.findMany({
         where: {
+            ...listedOnly(),
             sessionNumber: SESSION_NUMBER,
             OR: [
                 { kind: { in: ["directory", "attendance"] } },

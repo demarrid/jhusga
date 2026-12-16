@@ -42,6 +42,7 @@ const SUITES = [
     "anchor",
     "archive",
     "archive-cache",
+    "document-listing",
     "archive-owners",
     "archive-quality",
     "archive-redaction",

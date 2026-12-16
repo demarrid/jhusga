@@ -1,3 +1,4 @@
+import { listedOnly } from "@/lib/document-listing";
 import { documentQueryFilter } from "@/lib/document-query-filter";
 import { oldestAgenda } from "@/lib/meeting-agenda";
 import { amendmentReviewMessage } from "@/lib/amendment-clearance";
@@ -110,7 +111,7 @@ export type SessionFilter = number | "all";
  * see lib/duplicates.ts), so "how many resolutions" counts each resolution once.
  */
 function sessionWhere(session: SessionFilter = SESSION_NUMBER) {
-    return session === "all" ? { duplicateOfId: null } : { sessionNumber: session, duplicateOfId: null };
+    return { ...listedOnly(), duplicateOfId: null, ...(session === "all" ? {} : { sessionNumber: session }) };
 }
 
 /** One value, or several chosen together; see lib/document-filters. */
@@ -351,7 +352,7 @@ function documentPageKey(
  */
 const cachedDocumentPage = unstable_cache(
     loadDocumentPage,
-    ["getDocumentPage-v1"],
+    ["getDocumentPage-v3"],
     { tags: [ARCHIVE_CACHE_TAG], revalidate: ARCHIVE_CACHE_SECONDS },
 );
 
@@ -459,7 +460,7 @@ export async function getPeopleInUse(
 
 const cachedPeopleInUse = unstable_cache(
     loadPeopleInUse,
-    ["getPeopleInUse-v4"],
+    ["getPeopleInUse-v5"],
     { tags: [ARCHIVE_CACHE_TAG], revalidate: ARCHIVE_CACHE_SECONDS },
 );
 
@@ -555,7 +556,7 @@ export async function getOfficesInUse(
 
 const cachedOfficesInUse = unstable_cache(
     loadOfficesInUse,
-    ["getOfficesInUse-v2"],
+    ["getOfficesInUse-v3"],
     { tags: [ARCHIVE_CACHE_TAG], revalidate: ARCHIVE_CACHE_SECONDS },
 );
 
@@ -599,7 +600,7 @@ export async function getContributorRolesInUse(
 
 const cachedContributorRolesInUse = unstable_cache(
     loadContributorRolesInUse,
-    ["getContributorRolesInUse-v2"],
+    ["getContributorRolesInUse-v3"],
     { tags: [ARCHIVE_CACHE_TAG], revalidate: ARCHIVE_CACHE_SECONDS },
 );
 
@@ -831,7 +832,7 @@ const cachedDocument = (documentId: string) => unstable_cache(
     loadDocument,
     // v5: images carry `seal`. v6: documents carry `slug`. v7: document tags.
     // v8: `filedCopies`.
-    ["document-detail-v8"],
+    ["document-detail-v10"],
     { tags: documentCacheTags(documentId), revalidate: DOCUMENT_CACHE_SECONDS },
 );
 
@@ -865,6 +866,8 @@ export async function loadDocument(
     versionId?: string,
 ): Promise<DocumentDetail | null> {
     if (demoModeEnabled()) return demoDocument(documentId);
+    const listed = listedOnly();
+    const hidden = new Set(listed.id.notIn);
     const document = await prisma.document.findUnique({
         where: { id: documentId },
         select: {
@@ -918,10 +921,12 @@ export async function loadDocument(
                 orderBy: [{ role: "asc" }, { hopkinsAffiliate: { name: "asc" } }],
             },
             referencesOut: {
+                where: { toDocument: listed },
                 select: { anchorText: true, toDocument: { select: relatedSelect } },
                 orderBy: { ordinal: "asc" },
             },
             referencesIn: {
+                where: { fromDocument: listed },
                 select: { fromDocument: { select: relatedSelect } },
                 orderBy: { fromDocument: { title: "asc" } },
             },
@@ -974,7 +979,7 @@ export async function loadDocument(
 
     const edition = historical ? undefined : LEGISLATION_EDITIONS.find(item => item.draftFileId === document.driveFileId || item.finalFileId === document.driveFileId);
     const copies = edition ? await prisma.document.findMany({
-        where: { driveFileId: { in: [edition.draftFileId, edition.finalFileId] }, reviewState: "published" },
+        where: { ...listed, driveFileId: { in: [edition.draftFileId, edition.finalFileId] }, reviewState: "published" },
         select: { id: true, slug: true, driveFileId: true, content: true },
     }) : [];
     const finalCopy = edition ? copies.find(copy => copy.driveFileId === edition.finalFileId && findQuote(copy.content, edition.passageQuote)) : undefined;
@@ -999,6 +1004,7 @@ export async function loadDocument(
         (derivedMeeting.key || document.meetingKey) && wantedRole
             ? await prisma.document.findMany({
                 where: {
+                    ...listed,
                     sessionNumber: document.sessionNumber,
                     kind: document.kind,
                     OR: [
@@ -1043,13 +1049,13 @@ export async function loadDocument(
         if (!agenda) continue;
         match.agendaPath = documentPath(agenda);
         const links = agendaSectionLinks(agenda.content, match.sectionId);
-        match.linkedDocumentIds = agendaTargets.filter(row => links.some(link => link.fileId === row.driveFileId)).map(row => row.id);
+        match.linkedDocumentIds = agendaTargets.filter(row => !hidden.has(row.id) && links.some(link => link.fileId === row.driveFileId)).map(row => row.id);
         match.linkedUrls = links.map(link => link.url);
     }
     const agendaUnresolvedLinks = new Map<string, UnresolvedLink>();
     for (const link of agendaLinks) {
         const target = agendaTargets.find(row => row.driveFileId === link.fileId);
-        if (target && target.id !== document.id && !matchedCounterparts.some(row => row.id === target.id)) {
+        if (target && !hidden.has(target.id) && target.id !== document.id && !matchedCounterparts.some(row => row.id === target.id)) {
             if (!agendaReferences.has(target.id)) agendaReferences.set(target.id, toRelated(target, link.text));
         } else if (!target) agendaUnresolvedLinks.set(link.fileId, { url: link.url, text: link.text, source: link.source });
     }
@@ -1069,12 +1075,12 @@ export async function loadDocument(
     const directReferences = new Map<string, RelatedDocument>();
     for (const link of outgoing) {
         const target = linkedTargets.find(row => row.driveFileId === link.fileId);
-        if (target && target.id !== document.id && !directReferences.has(target.id)) directReferences.set(target.id, { ...toRelated(target, link.text), sourceOffset: link.offset });
+        if (target && !hidden.has(target.id) && target.id !== document.id && !directReferences.has(target.id)) directReferences.set(target.id, { ...toRelated(target, link.text), sourceOffset: link.offset });
     }
     const unresolvedLinks = outgoing.filter((link) => !heldTargets.has(link.fileId));
     for (const link of internal) {
         const target = linkedTargets.find(row => row.id === link.documentId || row.slugs.some(claim => claim.slug === link.documentId));
-        if (target && target.id !== document.id && !directReferences.has(target.id)) {
+        if (target && !hidden.has(target.id) && target.id !== document.id && !directReferences.has(target.id)) {
             directReferences.set(target.id, { ...toRelated(target, /^https?:|^\//i.test(link.text.replace(/\\/g, "")) ? "" : link.text), sourceOffset: link.offset });
         }
     }
@@ -1191,7 +1197,7 @@ export async function getDocumentKindsInUse(
 
 const cachedDocumentKindsInUse = unstable_cache(
     loadDocumentKindsInUse,
-    ["getDocumentKindsInUse-v3"],
+    ["getDocumentKindsInUse-v4"],
     { tags: [ARCHIVE_CACHE_TAG], revalidate: ARCHIVE_CACHE_SECONDS },
 );
 

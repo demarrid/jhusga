@@ -113,3 +113,14 @@ assert.equal(r(doc).slice(redactedOffset(doc,doc.indexOf('Next'))),'Next paragra
 assert.equal(redactedOffset(doc,3),3);
 
 console.log('Redaction checks passed');
+
+// A petition's signer list (login ID, first, last) goes as one range; a lone row or a
+// short table stays.
+{
+    const rows = ['abcd1,Jane,Doe', 'efgh22,John,Roe', 'ijkl3,Ann,Lee', 'mnop4,Sam,Kay', 'qrst15,Lee,Fox'];
+    const signed = `Petition Signatures\n${rows.join('\n')}\nTotal: 5`;
+    assert.equal(r(signed), 'Petition Signatures\n[REDACTED: personal identifier]\nTotal: 5');
+    assert.equal(r(r(signed)), r(signed));
+    assert.equal(r(rows.slice(0, 4).join('\n')), rows.slice(0, 4).join('\n'));
+    assert.equal(r('Q1,Yes,No\nQ2,Yes,No'), 'Q1,Yes,No\nQ2,Yes,No');
+}

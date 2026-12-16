@@ -1,3 +1,4 @@
+import { unlistedIds } from "@/lib/document-listing";
 import { unstable_cache } from "next/cache";
 import { cache } from "react";
 
@@ -174,7 +175,7 @@ export const getHistoryTimeline = cache(async (slug: string): Promise<HistoryTim
 const cachedHistoryTimeline = unstable_cache(
     // eslint-disable-next-line @typescript-eslint/no-unused-vars
     (slug: string, version: string) => loadHistoryTimeline(slug),
-    ["history-timeline-v1"],
+    ["history-timeline-v3"],
     { tags: [ARCHIVE_CACHE_TAG], revalidate: ARCHIVE_CACHE_SECONDS },
 );
 
@@ -224,7 +225,8 @@ async function loadHistoryTimeline(slug: string): Promise<HistoryTimeline | null
 
     const threadIds = new Set(topic.threads.map((thread) => thread.id));
     const documents = new Set<string>();
-    const events = row.events.map((event): HistoryEventRecord => ({
+    const hidden = new Set(unlistedIds());
+    const events = row.events.filter(event => !event.citations.some(c => hidden.has(c.annotation.document.id))).map((event): HistoryEventRecord => ({
         id: event.id,
         occurredAt: event.occurredAt,
         endedAt: event.endedAt,

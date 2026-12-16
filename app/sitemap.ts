@@ -1,3 +1,4 @@
+import { listedOnly } from "@/lib/document-listing";
 import type { MetadataRoute } from "next";
 import { unstable_cache } from "next/cache";
 
@@ -24,7 +25,7 @@ export const dynamic = "force-dynamic";
 const cachedEntries = unstable_cache(
     async () => Promise.all([
         // A filed copy redirects to the copy kept, so it is not a page of its own.
-        prisma.document.findMany({ where: { duplicateOfId: null }, select: { id: true, slug: true, driveModifiedTime: true } }),
+        prisma.document.findMany({ where: { ...listedOnly(), duplicateOfId: null }, select: { id: true, slug: true, driveModifiedTime: true } }),
         prisma.forumPost.findMany({
             where: { hiddenAt: null, NOT: { hiddenBy: "screen" } },
             orderBy: { createdAt: "desc" },
@@ -32,7 +33,7 @@ const cachedEntries = unstable_cache(
             select: { id: true, createdAt: true },
         }),
     ]),
-    ["sitemap-entries-v1"],
+    ["sitemap-entries-v3"],
     { tags: [ARCHIVE_CACHE_TAG, FORUM_CACHE_TAG], revalidate: ARCHIVE_CACHE_SECONDS },
 );
 

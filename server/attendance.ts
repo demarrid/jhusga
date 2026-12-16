@@ -1,5 +1,6 @@
 "use server";
 
+import { listedOnly } from "@/lib/document-listing";
 import { unstable_cache } from "next/cache";
 
 import { SESSION_NUMBER } from "@/config/session";
@@ -57,6 +58,7 @@ async function loadAttendance(session: number): Promise<SessionAttendance> {
     const candidates = await prisma.document.findMany({
         where: {
             sessionNumber: session,
+            ...listedOnly(),
             kind: "attendance",
             title: { contains: "attendance", mode: "insensitive" },
         },

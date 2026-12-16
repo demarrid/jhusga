@@ -57,6 +57,7 @@ export default function Privacy() {
         </section>
         <section className={styles.rule}>
             <h2>People named in the archive</h2>
+            <p>Selected records may be unlisted for one year from their respective dates. Direct links still work during that time.</p>
             <p>The archive reproduces SGA documents and articles about the SGA, so it names the people those records name, and accurate records stay up with those names. Names are matched to people automatically and can be wrong; a wrong match is corrected when reported to <a href={CORRECTIONS_MAILTO}>{CORRECTIONS_EMAIL}</a>. Sensitive identifiers such as Social Security and account numbers, dates of birth, and private home addresses and phone numbers are removed. Contact details on the Contact page are the published SGA addresses of officeholders. See <Link href="/terms#corrections">corrections and removal</Link>.</p>
         </section>
         <section className={styles.rule}>

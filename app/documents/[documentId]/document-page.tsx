@@ -1,3 +1,4 @@
+import { unlistedIds } from "@/lib/document-listing";
 import DocumentSearchHighlight from "@/app/(components)/DocumentSearchHighlight";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -72,6 +73,7 @@ export async function documentMetadata({ documentId, version }: DocumentRequest)
     const { document } = view;
 
     return pageMetadata({
+        noIndex: unlistedIds().includes(documentId),
         title: document.title,
         description: describeDocument(document),
         path: documentPath(document),

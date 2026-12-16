@@ -12,7 +12,7 @@ import { loadDocument, hydrateDocumentDetail, type DocumentDetail } from "@/serv
 // Built per call so the entry, and the page rendered from it, carries this
 // document's tag (lib/archive-cache.ts). v3: document tags, not the archive's.
 const cachedVersionedDocument = (documentId: string) => unstable_cache(loadVersionedDocument,
-    ["versioned-document-v3"], { tags: documentCacheTags(documentId), revalidate: DOCUMENT_CACHE_SECONDS });
+    ["versioned-document-v5"], { tags: documentCacheTags(documentId), revalidate: DOCUMENT_CACHE_SECONDS });
 
 /** Cache the whole selected view, including version options and historical reads. */
 export async function getVersionedDocument(documentId: string, requested?: string) {

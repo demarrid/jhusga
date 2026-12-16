@@ -238,6 +238,9 @@ const ANY_STREET = new RegExp(
 const CITY_ZIP = /\b[A-Z][A-Za-z.'-]*(?:[ \t][A-Z][A-Za-z.'-]*){0,3},[ \t]*(?:[A-Z]{2}|[A-Z][a-z]+(?:[ \t][A-Z][a-z]+)?)\.?,?[ \t]+\d{5}(?:-\d{4})?(?:[ \t]+USA?\b)?|\b[A-Z][A-Za-z.'-]*(?:[ \t][A-Z][A-Za-z.'-]*){0,2}[ \t]+[A-Z]{2}[ \t]+\d{5}(?:-\d{4})?\b/g;
 /** A residence hall room: "Wolman #3689". */
 const DORM_ROOM = /\b[A-Z][A-Za-z]+(?:[ \t]Hall)?[ \t]*#[ \t]?\d{2,5}\b|\b(?:[A-Z][A-Za-z]+[ \t])?Hall[ \t]+\d{2,4}[A-Z]?\b/g;
+/** Five or more consecutive "<login id>,<first>,<last>" rows. */
+const ROSTER_ROW = String.raw`[a-z]{2,9}\d{1,3},[^,\n]+,[^,\n]+`;
+const ROSTER_RUN = new RegExp(String.raw`(?<=^|\n)${ROSTER_ROW}(?:\r?\n${ROSTER_ROW}){4,}(?=\r?\n|$)`, "g");
 /** Ten bare digits with a +1 or not ("+12027316297"): in a résumé, a phone. */
 const BARE_PHONE = /(?<![\d-])(?:\+?1)?[2-9]\d{2}[2-9]\d{6}(?![\d-])/g;
 
@@ -301,6 +304,12 @@ export function findSensitiveSpans(text: string, options: RedactOptions = {}): S
             : "a phone number with no University exchange, office, business, fax or toll-free context around it");
     }
     tablePhoneColumns(text, add);
+    // A sheet export listing people by login ID, then first and last name
+    // ("abcdef12,Jane,Doe"), five rows or more: a petition's signers. The
+    // whole run goes as one range; a lone row is too likely something else.
+    for (const match of text.matchAll(ROSTER_RUN)) {
+        add(match.index, match.index + match[0].length, "personal identifier", "a list of login IDs with first and last names, as a petition's signatures", true);
+    }
     if (options.personal) personalSpans(text, add);
 
     // Widest first at each start, then drop anything inside an earlier range.

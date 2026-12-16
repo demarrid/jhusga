@@ -35,6 +35,8 @@ async function main() {
         await add("aarshi-moved", "minutes.senate", "Aarshi moved to adjourn. Second: Cole. The meeting adjourned.");
         await add("attendance-only", "attendance", "Aarshi Aarshi Aarshi Aarshi Aarshi");
 
+        const hidden = "4e18a0b7-01c5-4f8f-b4e0-3a6ad8c63332";
+        if (Date.now() < Date.parse("2027-11-06T04:00Z")) await add(hidden, "minutes.other", "Aarshi motion motion motion");
         Object.assign(globalThis, { prisma: {
             $queryRaw: async (strings: TemplateStringsArray, ...values: unknown[]) => {
                 const query = Prisma.sql(strings, ...values);
@@ -46,6 +48,9 @@ async function main() {
 
         const question = "What motions has aarshi made";
         const result = await retrieve(question);
+        if (Date.now() < Date.parse("2027-11-06T04:00Z")) {
+            assert.ok(!result.passages.some(p => p.documentId === hidden));
+        }
         assert.equal(result.focus, "archive");
         assert.deepEqual(new Set(result.passages.slice(0, 2).map(p => p.documentId)),
             new Set(["aarshi-motion", "aarshi-moved"]),

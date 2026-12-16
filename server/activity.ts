@@ -1,3 +1,4 @@
+import { unlistedIds } from "@/lib/document-listing";
 import { reconcileMeetingDates, passageDateFitsDocument } from "@/lib/meeting-dates";
 import { hasUnverifiedMeetingDate, HOMEPAGE_MINUTES_SUBSTITUTE } from "@/config/document-corrections";
 import { unstable_cache } from "next/cache";
@@ -59,7 +60,7 @@ import { canonicalPersonName } from "@/lib/names";
 // cache key on every request. Explicit dates remain useful for archive previews.
 const cachedRecentActivity = unstable_cache(
     () => loadRecentActivity(new Date()),
-    ["recent-activity-v8"],
+    ["recent-activity-v10"],
     { tags: [ARCHIVE_CACHE_TAG], revalidate: ARCHIVE_CACHE_SECONDS },
 );
 
@@ -211,7 +212,12 @@ async function loadPassage(now: Date) {
 }
 
 async function loadRecentActivity(now: Date): Promise<ActivityLane[]> {
-    const { minutes, legislation, passedOn, undatedPassage } = await loadPassage(now);
+    // Preserve the evidence used for passage even when a source is unlisted.
+    const passage = await loadPassage(now);
+    const { passedOn, undatedPassage } = passage;
+    const hidden = new Set(unlistedIds());
+    const minutes = passage.minutes.filter(row => !hidden.has(row.id));
+    const legislation = passage.legislation.filter(row => !hidden.has(row.id));
 
     const grouped: Record<ActivityLaneId, { card: ActivityCard; when: number }[]> = {
         resolutions: [],

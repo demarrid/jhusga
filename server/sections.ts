@@ -1,5 +1,6 @@
 'use server'
 
+import { unlistedIds } from "@/lib/document-listing";
 import { prisma } from "@/lib/prisma";
 import { type SectionStatus } from "@/lib/sections";
 import { demoModeEnabled } from "@/lib/data-mode";
@@ -67,6 +68,8 @@ export async function getSection(key: string): Promise<Section | null> {
     });
 
     if (!section) return null;
+    const hidden = new Set(unlistedIds());
+    if (section.citations.some(c => hidden.has(c.annotation.document.id))) return null;
 
     return {
         key: section.key,
