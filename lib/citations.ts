@@ -13,9 +13,10 @@ const CITATION_CLOSE = String.raw`\s*\\?(?:[),;:]|$)`;
  * author, e.g. "Prentky, Lee, Knight, and Cerce (1997)" or "(Sasson & Paul, 2014)".
  * Cited researchers are not SGA people, and their bare surnames would otherwise
  * resolve to unrelated members. A full name with a lone year is kept, since a
- * roster can write "Julia Lee (2027)". */
+ * roster can write "Julia Lee (2027)". A possessive counts as the name:
+ * "J. Cohen’s (1977) criteria". */
 export function isCitationOnlyName(name: string, evidence: string): boolean {
-    const pattern = new RegExp(String.raw`(?<![\p{L}'’-])${escapeRegExp(name.trim()).replace(/\s+/g, String.raw`\s+`)}(?![\p{L}'’-])`, 'giu');
+    const pattern = new RegExp(String.raw`(?<![\p{L}'’-])${escapeRegExp(name.trim()).replace(/\s+/g, String.raw`\s+`)}(?:['’]s)?(?![\p{L}'’-])`, 'giu');
     const occurrences = [...evidence.matchAll(pattern)];
     if (!occurrences.length) return false;
     const surnameOnly = /^(?:[A-Z]\.\s*)*[\p{Lu}][\p{L}'’-]+$/u.test(name.trim());

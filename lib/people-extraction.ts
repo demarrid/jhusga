@@ -29,6 +29,18 @@ export function peopleChunks(content: string): string[] {
     return chunks;
 }
 
+/** Every whole line the quote sits on. A model often quotes a citation
+ * without the parenthesis that opens it: "Kahn, Jackson, Kully, Badger, &
+ * Halvorsen, 2003". */
+function quoteLines(evidence: string, content: string): string[] {
+    const lines: string[] = [];
+    for (let at = content.indexOf(evidence); at >= 0; at = content.indexOf(evidence, at + 1)) {
+        const end = content.indexOf('\n', at + evidence.length);
+        lines.push(content.slice(content.lastIndexOf('\n', at) + 1, end < 0 ? undefined : end));
+    }
+    return lines;
+}
+
 const PLACEHOLDER_NAMES = new Set(['jane doe', 'john doe', 'jane roe', 'john roe', 'john smith', 'jane smith']);
 export function parseExtractedPeople(value: unknown, content: string,
     onReject: (rejection: PeopleRejection) => void = () => {}): ExtractedContributor[] {
@@ -50,7 +62,9 @@ export function parseExtractedPeople(value: unknown, content: string,
             reject('Name is absent from the supporting quote'); continue;
         }
         if (PLACEHOLDER_NAMES.has(name.trim().toLocaleLowerCase().replace(/\s+/g, ' '))) { reject('Placeholder name'); continue; }
-        if (isCitationOnlyName(name, evidence)) { reject('Name appears only as a cited author'); continue; }
+        if (isCitationOnlyName(name, evidence) || quoteLines(evidence, content).every(line => isCitationOnlyName(name, line))) {
+            reject('Name appears only as a cited author'); continue;
+        }
         people.push({ name: name.trim(), role: role as ExtractedContributor['role'], evidence,
             office: null, note: null, onlyIfKnown: !name.trim().includes(' ') });
     }

@@ -233,18 +233,6 @@ export default async function Documents({
             />
           </Suspense>
 
-          <details className={styles.browse}>
-            <summary>Browse documents by type</summary>
-            <nav aria-label="Document types">
-              <Link prefetch={false} href="/documents">All types · {SESSION_LABEL}</Link>
-              <Link prefetch={false} href={documentListPath(true)}>All types · All sessions</Link>
-              {kinds.map(({ kind, count }) => (
-                <Link key={kind} prefetch={false} href={documentListPath(session === "all", kind)}>
-                  {documentKindLabel(kind)} ({count})
-                </Link>
-              ))}
-            </nav>
-          </details>
           <section className={styles.catalogue} aria-labelledby="document-list-heading">
             <div className={styles.catalogueHeading}>
               <div>

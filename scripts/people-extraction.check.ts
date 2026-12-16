@@ -64,6 +64,16 @@ async function main() {
     assert.deepEqual(parseExtractedPeople({ people: cited.map(([name, evidence]) => ({ name, role: 'mentioned', evidence })) },
         citedText, row => citedRejections.push(row)), []);
     assert.deepEqual(citedRejections.map(row => row.reason), [...Array(9).fill('Name appears only as a cited author'), 'Placeholder name']);
+    // The quote can leave out the parenthesis that opens the citation, and a cited author can be possessive.
+    const reviewText = 'Victims rarely label it rape (Fisher, Daigle, Cullen, & Turner, 2003; Kahn, Jackson, Kully, Badger, & Halvorsen, 2003).\n'
+        + 'Effects were similar in size, according to J. Cohen’s (1977) criteria, in all cases.';
+    assert.deepEqual(parseExtractedPeople({ people: [
+        { name: 'Jackson', role: 'mentioned', evidence: 'Kahn, Jackson, Kully, Badger, & Halvorsen, 2003' },
+        { name: 'J. Cohen', role: 'mentioned', evidence: 'according to J. Cohen’s (1977) criteria, in all cases.' },
+    ] }, reviewText), []);
+    assert.equal(parseExtractedPeople({ people: [{ name: 'Jackson', role: 'mentioned', evidence: 'Kahn, Jackson, Kully' }] },
+        'Present: Kahn, Jackson, Kully. Jackson moved to adopt the 2003 budget.').length, 1,
+        'a roll call is not a citation once the line is read in full');
     const kept = [
         ['Julia Lee', 'Senators present: Julia Lee (2027), Paul Woo (2028).'],
         ['Paul', 'Paul: I can review the bill (2026 edition) tonight.'],

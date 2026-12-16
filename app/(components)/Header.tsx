@@ -23,7 +23,7 @@ export default function Header() {
             priority
           />
           <span className={styles.wordmark}>
-            <span>SGA Archive</span>
+            <span>SGA ARCHIVE</span>
             <small>Unofficial · {getSessionString()} Session</small>
           </span>
         </Link>
