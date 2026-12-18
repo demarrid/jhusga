@@ -32,6 +32,7 @@ const PEOPLE: [keep: string, ...rows: string[]][] = [
     ["Jazzlyn Fernandez", "Jazz Fernandez", "Jazzlyn Fernandez"],
     ["Grace Guan", "Grace G", "Grace Guan"],
     ["Aleksis Garcia", "Aleks Garcia", "Aleksis Garcia"],
+    ["Aishani Garg", "Aishani “the best person in SGA” Jasmine Garg", "Aishani Garg"],
     ["Samantha Gomes", "Sam Gomes", "Samantha Gomes"],
     ["Charlotte Nell Green", "Charlie Green", "Charlotte Green", "Charlotte “Charlie” Green", "Charlotte Nell Green"],
     ["Rachelle Hernandez", "Rachel H", "Rachel Hernandez", "Rachelle Hernandez"],

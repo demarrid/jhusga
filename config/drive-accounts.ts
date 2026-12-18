@@ -9,4 +9,6 @@ export const CONFIRMED_DRIVE_ACCOUNTS: Readonly<Record<string, string>> = {
     "spate249@jh.edu": "Shreemann Patel",
     // Confirmed by the maintainer (2026-11-25): this personal account is Tim Huang.
     "th9435@gmail.com": "Tim Huang",
+    // Confirmed by the maintainer (2026-12-18): this personal account is Aishani Garg.
+    "aishani.j.garg@gmail.com": "Aishani Garg",
 };
