@@ -423,6 +423,7 @@ ${KIND_GUIDE}
 Rules:
 - One finding per distinct thing that happened. Several mentions of the same thing in this document are one finding.
 - Only what this document records. No outside knowledge, and nothing about motives or effects the text does not state.
+- An excerpted document's passages are separated by "[…]" and are not continuous. Credit words to a person or office only when the passage holding the quote names its speaker or author; a heading or speaker before a "[…]" does not carry past it. Otherwise say "a speaker" or "a member".
 - A development outside the SGA belongs only when this document ties it to the SGA; mark its involvement "context". Otherwise "sga".
 - Skip mentions where nothing happened: a committee name in a list, a template, a hotline number in a footer, a résumé line.
 - ${topic.peopleRule ?? DEFAULT_PEOPLE_RULE}${topicRules(topic.extractionRules)}
