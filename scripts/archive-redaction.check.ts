@@ -37,6 +37,9 @@ assert.equal(r('**Address:** 3700 N. Charles St. Apt 5'),'**Address:** [REDACTED
 // Phones: people's numbers go; University offices and toll-free lines stay.
 assert.equal(r('Contact Jane at 301-555-0142 with questions.'),'Contact Jane at [REDACTED: phone number] with questions.');
 assert.equal(r('**Cell:** (240) 555-0199'),'**Cell:** [REDACTED: phone number]');
+assert.equal(r('University Office: 410-516-8208\nC:\u00a0240-555-0199'), 'University Office: 410-516-8208\nC:\u00a0[REDACTED: phone number]');
+assert.equal(r('Office: 410-516-8208 M: 2405550199'), 'Office: 410-516-8208 M: [REDACTED: phone number]');
+assert.equal(r('Appendix C: Office 410-516-8208'), 'Appendix C: Office 410-516-8208');
 assert.equal(r('Phone: (410) 516-8208    Fax: (410) 516-6232'),'Phone: (410) 516-8208    Fax: (410) 516-6232');
 // OCR runs a label into the digits before it.
 assert.equal(r('Phone:(410)944-4481Fax:(410)944-5689'),'Phone:(410)944-4481Fax:(410)944-5689');

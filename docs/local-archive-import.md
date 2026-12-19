@@ -87,3 +87,16 @@ Results: 132 files; 116 published, 16 skipped as identical to existing documents
 ## Follow-up batch (November 27, 2026)
 
 `scripts/archive-inventory.ts` passes `getFile(id, {includeManual: true})`, because the manual-only filter otherwise hides an already-registered root. Only the 12 Dump files missing from `config/manual-archive-ids.json` were imported (prefix `n1127`; mostly the new `delayed` subfolder): 10 published, 2 skipped as identical to existing documents, 6 dated. The owner's Rules of the Judiciary folder (`1Hd1nl6a8a4_JEHJeHrCgN2Z7gyBjhLIc`; local `drive-download-20261127T061627Z-1-001`) was imported as `jud1127`: 11 published, 1 dated, 2 left undated because their source dates conflict. Both folders and all file IDs are now manual-only. `scripts/normalize-document-dates-ai.ts --document <id> --apply` then dated 11 of the remaining 13 from dates in their text. Still undated: the Chairs Training Meeting (the model found no evidence) and the $$$ committee press release, whose proposed "2021" rested only on the folder's multi-year range.
+
+## Larkin collection (December 18, 2026)
+
+The owner supplied the public **larkin** folder (`1w2agg7Du_F8Lf8YPU77quzcwy52MvXUn`, previously called wyatt). All 78 local files matched Drive by MD5. The import used prefix `wyatt`. The root and its files are manual-only. The earlier `delayed` files were already covered by the November 27 batch.
+
+The 98th and 99th sessions contain 39 sets of minutes, 23 agendas and 16 other documents in this batch. The reviewed dates in `config/archive-meetings.ts` keep the original filenames intact. Both versions of September 6 and April 17 minutes and both September 13 agendas remain available. The following evidence resolves discrepancies.
+
+- The minutes filed as April 12, 2012 say Tuesday, April 12, 2011. Both files marked `9_7` say Tuesday, September 6, 2011.
+- Some agendas retained earlier headers. The September 13 minutes record Janet Kirsch's visit, September 20 covers Ride Share, October 25 covers curriculum appointments and the iPhone committee, November 15 covers Project YOUnion, and January 31 covers the smartphone app and JStreetU. Those items match the respective agendas. The agenda named `03-37-12` says March 27.
+- The February 7 minutes repeat January 31 in their heading but approve the January 31 minutes. February 21 minutes also list February 7 for approval.
+- The executive draft says March 14. The year 2012 follows from the single 2011–12 session folder and the officers listed. The Maryland wind bill is reference material dated by its printed January 20, 2012 introduction, separate from its January 31 discussion.
+
+Four previously blank binary Word files were repaired at their original addresses, including three copies of the spring 2016 group acceptance template and the `StuCo constitution 09-07`. An embedded theme ZIP can appear inside a valid binary Word document. The native reader checks the file header before using the ZIP reader. Manifest deduplication keeps repairs to existing blank records even when another copy has identical text.

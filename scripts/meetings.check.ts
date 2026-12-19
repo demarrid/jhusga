@@ -30,6 +30,13 @@ const at = (
 
 console.log("meeting numbers");
 
+const mislabeled = meetingFor({
+    driveFileId: "17qLwVA4iLBMXev1O0sjN4OLy2XkgTLKy",
+    title: "SGA Minutes — 4_12_2012", folderPath: "larkin/2010-11 Minutes",
+    sessionNumber: 98, kind: "minutes.senate",
+});
+check("reviewed April minutes keep their printed year", mislabeled.key === "98:senate:2011-04-12" && mislabeled.role === "minutes");
+
 check("a hash number is the meeting number", meetingNumber("Senate GBM #13") === 13);
 check(
     "the session ordinal is not the meeting number",

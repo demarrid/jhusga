@@ -1,3 +1,4 @@
+import { archiveMeetings } from "@/config/archive-meetings";
 import { classifyArchiveRecord } from "@/lib/archive-record-kinds";
 import archiveReviewedCategories from "@/config/archive-reviewed-categories.json";
 import archiveReviewedKinds from "@/config/archive-reviewed-kinds.json";
@@ -262,6 +263,8 @@ export function classifyDocument(input: {
 }): DocumentKind {
     const reviewed = input.driveFileId ? REVIEWED_DOCUMENT_KINDS[input.driveFileId] : undefined;
     if (reviewed) return reviewed;
+    const meeting = input.driveFileId && archiveMeetings[input.driveFileId];
+    if (meeting) return `minutes.${meeting.body}`;
     const name = input.name.toLowerCase();
     const shown = (input.displayTitle ?? "").toLowerCase();
     const path = input.folderPath.toLowerCase();

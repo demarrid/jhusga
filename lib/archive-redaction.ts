@@ -90,6 +90,12 @@ const LABEL_RULES: LabelRule[] = [
         // The number itself, including the ten bare digits PHONE leaves alone.
         value: /(?:\+?1[-.\s])?\(?\d{3}\)?[-.\s‐-—]?\d{3}[-.\s‐-—]?\d{4}\b/,
     },
+    {
+        // In signatures, only the number immediately after C: or M: is personal.
+        label: /(?<!\S)[CM]:[^\S\r\n]*/gi,
+        kind: "phone number",
+        value: /^(?:\+?1[-. ]?)?\(?[2-9]\d{2}\)?[-.\s‐-—]?[2-9]\d{2}[-.\s‐-—]?\d{4}\b/,
+    },
 ];
 
 /** SSN or TIN digits that follow their label without a colon. */

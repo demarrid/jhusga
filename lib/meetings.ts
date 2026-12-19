@@ -21,6 +21,7 @@
  * around; a wrong pair asserts that a meeting decided something it did not.
  */
 
+import { archiveMeetings } from "@/config/archive-meetings";
 import { isCommitteeMemberFolder, isCommitteeRecordsFolder, isSecondaryKind } from "@/lib/kinds";
 import { hasRecordedDiscussion } from "@/lib/meeting-evidence";
 import { expandCalendarYear } from "@/lib/calendar-year";
@@ -469,6 +470,7 @@ export function meetingNumber(title: string): number | null {
 }
 
 export type MeetingInput = {
+    driveFileId?: string;
     title: string;
     folderPath: string;
     sessionNumber: number | null;
@@ -549,6 +551,11 @@ export function meetingFor(input: MeetingInput): Meeting {
     if (isSecondaryKind(input.kind)) return NO_MEETING;
     if (!canBeMeetingRecord(input.kind)) return NO_MEETING;
 
+    const reviewed = input.driveFileId && archiveMeetings[input.driveFileId];
+    if (reviewed && input.sessionNumber !== null) {
+        return { key: `${input.sessionNumber}:${reviewed.body}:${reviewed.datedOn}`, role: reviewed.role };
+    }
+
     if (!title || NOT_A_MEETING.test(title)) return NO_MEETING;
     if (EXTERNAL_MEETING.test(title)) return NO_MEETING;
     if (input.sessionNumber === null) return NO_MEETING;
@@ -569,6 +576,7 @@ export function meetingFor(input: MeetingInput): Meeting {
 
 /** Pair archived meeting copies by their stated date, never their upload date. */
 export function meetingForDocument(input: MeetingInput & { datedAt: Date | null; content: string }): Meeting {
+    if (input.driveFileId && archiveMeetings[input.driveFileId]) return meetingFor(input);
     const copied = /^\s*copy of\s+/i.test(input.title);
     // A copy is useful evidence only when it contains a dated, populated agenda.
     if (copied && (!input.datedAt || !/\bagenda\b/i.test(input.content.slice(0, 500)) || input.content.length < 200)) {

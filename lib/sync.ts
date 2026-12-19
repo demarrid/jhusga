@@ -223,6 +223,7 @@ export async function recordMeetings(): Promise<{ keyed: number; paired: number 
     const documents = await prisma.document.findMany({
         select: {
             id: true,
+            driveFileId: true,
             title: true,
             folderPath: true,
             sessionNumber: true,

@@ -92,7 +92,9 @@ def process(file):
         elif ext in ('.jpg','.jpeg','.png','.tiff','.bmp','.heic'):
             image=Image.open(source);task=task_for_image(file,1,image);tasks=[task];parts=[{'visionId':task['id'],'content':'','method':'image'}]
         elif ext=='.doc':
-            if zipfile.is_zipfile(source):
+            # is_zipfile() also accepts a real .doc with an embedded theme ZIP.
+            with source.open('rb') as stream:renamed_docx=stream.read(4)==b'PK\x03\x04'
+            if renamed_docx:
                 with zipfile.ZipFile(source) as z:
                     if 'word/document.xml' in z.namelist():parts=[{'content':word_text(z.read('word/document.xml')),'method':'Word XML'}]
                     else:status='source-defect';quality.append('File contains only Office theme data, no document body')

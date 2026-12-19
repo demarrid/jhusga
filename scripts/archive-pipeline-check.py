@@ -6,6 +6,16 @@ def module(name,file):
  spec=importlib.util.spec_from_file_location(name,Path(__file__).with_name(file));m=importlib.util.module_from_spec(spec);spec.loader.exec_module(m);return m
 vision=module('archive_vision','archive-vision.py');native=module('archive_native','archive-native.py')
 class PipelineChecks(unittest.TestCase):
+ def test_binary_word_with_embedded_theme_still_uses_antiword(self):
+  with tempfile.TemporaryDirectory() as d,patch.object(native,'BASE',Path(d)):
+   base=Path(d);(base/'native').mkdir();source=base/'minutes.doc'
+   source.write_bytes(bytes.fromhex('d0cf11e0a1b11ae1'))
+   with zipfile.ZipFile(source,'a') as z:z.writestr('theme/theme1.xml','<theme/>')
+   self.assertTrue(zipfile.is_zipfile(source))
+   with patch.object(native.subprocess,'run',return_value=native.subprocess.CompletedProcess([],0,'Meeting Minutes')) as run:
+    result=native.process({'id':'minutes','name':source.name,'localPath':str(source)})
+   run.assert_called_once()
+   self.assertEqual(result['content'],'Meeting Minutes')
  def test_zero_and_false_are_not_dropped(self):
   text=native.table([['Amount','Confirmed'],[0,False],[None,True]])
   self.assertIn('| 0 | False |',text);self.assertIn('|  | True |',text)

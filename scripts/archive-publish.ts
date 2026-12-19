@@ -22,7 +22,11 @@ function exactDate(label:string){const clean=label.replace(/(\d)(st|nd|rd|th)\b/
 function argument(name:string){const i=process.argv.indexOf(name);return i>=0?process.argv[i+1]:undefined;}
 // Legislative codes such as SGA-B-1819.05, SGA-B-19.20.55 or 2223.X name the session.
 function sessionFromCode(title:string){const m=/\b(?:SGA[-. ]*[BR][-. ]*|B-|Bill\s+)(\d{2})\.?(\d{2})\b/i.exec(title);if(!m||Number(m[2])!==Number(m[1])+1)return null;return 2000+Number(m[1])-1912;}
-function sessionFromFolder(folderPath:string){const years=[...folderPath.matchAll(/((?:19|20)\d{2})\s*[-–]\s*((?:19|20)\d{2})/g)].filter(m=>Number(m[2])===Number(m[1])+1);return years.length?Number(years[years.length-1][1])-1912:null;}
+function sessionFromFolder(folderPath:string){
+ const years=[...folderPath.matchAll(/(?<!\d)((?:19|20)\d{2})\s*[-–]\s*((?:19|20)?\d{2})(?!\d|-\d)/g)]
+  .filter(([,start,end])=>Number(end)===(end.length===2?(Number(start)+1)%100:Number(start)+1));
+ return years.length?Number(years[years.length-1][1])-1912:null;
+}
 function titleFor(f:File,content:string){const base=f.name.replace(/\.(docx?|pdf|pptx?|xlsx?|csv|html?|pages|jpe?g|png)$/i,'');if(!/^screencapture-/i.test(f.name))return base;const lines=content.split('\n');const clean=(l:string)=>l.replace(/^#+\s*|[*_]/g,'').trim();const heading=[...lines.filter(l=>/^#/.test(l)),...lines].map(clean).find(l=>l.length>8);return heading?heading.replace(/:$/,'').slice(0,160):base;}
 function bodyKey(content:string){return content.split('\n## Sources\n')[0].toLowerCase().replace(/[^a-z0-9]/g,'');}
 async function main(){
@@ -62,10 +66,14 @@ async function main(){
   // New folders often repeat files already imported from earlier archives.
   // Identical text is skipped; differing versions are published as separate records.
   const {prisma}=await import('../lib/prisma');
-  const existing=await prisma.document.findMany({where:{driveFileId:{notIn:prepared.map(r=>r.key)}},select:{id:true,title:true,content:true}});
+  const keys=prepared.map(r=>r.key);
+  // A blank archive record already has its own URL and needs its text restored
+  // even when another copy has the same body.
+  const repairs=new Set((await prisma.document.findMany({where:{driveFileId:{in:keys},discoveredVia:'archive',content:''},select:{driveFileId:true}})).map(d=>d.driveFileId));
+  const existing=await prisma.document.findMany({where:{driveFileId:{notIn:keys}},select:{id:true,title:true,content:true}});
   const known=new Map<string,{id:string;title:string}>();for(const d of existing){const k=bodyKey(d.content);if(k.length>40&&!known.has(k))known.set(k,d);}
   for(const r of prepared){const k=bodyKey(r.content);if(k.length<=40||removed.has(r.key))continue;const match=known.get(k);
-   if(match){removed.add(r.key);duplicates.push({key:r.key,title:r.title,duplicateOf:match.id,duplicateTitle:match.title});}
+   if(match){if(repairs.has(r.key))continue;removed.add(r.key);duplicates.push({key:r.key,title:r.title,duplicateOf:match.id,duplicateTitle:match.title});}
    else known.set(k,{id:'pending:'+r.key,title:r.title});}
  }
  const records=prepared.filter(r=>!removed.has(r.key));await writeFile(out('publication-pending.json'),JSON.stringify(pending,null,2));
