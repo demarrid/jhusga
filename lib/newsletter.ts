@@ -107,6 +107,19 @@ const CONTENT_OPEN = /<div[^>]*class="[^"]*\barticle-content\b[^"]*"[^>]*>/i;
 
 const PARAGRAPH = /<p\b[^>]*>([\s\S]*?)<\/p>/g;
 
+/** A `<div>` with no `<div>` inside it: a paragraph, on a page typed without any `<p>`. */
+const LEAF_DIV = /<div\b[^>]*>((?:(?!<\/?div\b)[\s\S])*)<\/div>/g;
+
+/**
+ * The long-form template, which has no `article-content` block. Its body is
+ * split across several `<article class="main">` sections with photos between
+ * them; the first also holds the masthead, the last the share links and the
+ * related articles.
+ */
+const LONG_FORM = /<div[^>]*class="[^"]*\blong-form\b[^"]*"/i;
+const LONG_FORM_SECTION = /<article class="main">([\s\S]*?)<\/article>/g;
+const LONG_FORM_FOOTER = /<(?:p|div)[^>]*class="[^"]*\b(?:social-share|related-art-container)\b/i;
+
 /** "| November 20, 2025" at the end of the byline. */
 const BYLINE_DATE =
     /\b(January|February|March|April|May|June|July|August|September|October|November|December)\s+(\d{1,2}),\s*((?:19|20)\d{2})\b/;
@@ -431,6 +444,25 @@ function divContents(html: string, open: RegExpExecArray): string | null {
     return null;
 }
 
+/** The body of a long-form page, its sections joined, or null when it is not one. */
+function longFormContents(html: string): string | null {
+    if (!LONG_FORM.test(html)) return null;
+
+    const sections = [...html.matchAll(LONG_FORM_SECTION)].map(
+        (section) => section[1]!.split(LONG_FORM_FOOTER)[0]!.replace(AUTHORS, ""),
+    );
+    return sections.length > 0 ? sections.join("\n") : null;
+}
+
+/** The body's paragraphs, whether the page marked them up as `<p>` or `<div>`. */
+function bodyParagraphs(body: string): string[] {
+    const read = (pattern: RegExp) =>
+        [...body.matchAll(pattern)].map((match) => textOf(match[1]!)).filter(Boolean);
+
+    const paragraphs = read(PARAGRAPH);
+    return paragraphs.length > 0 ? paragraphs : read(LEAF_DIV);
+}
+
 /** "November 20, 2025" -> "2025-11-20". */
 function isoFromBylineDate(text: string): string | null {
     const match = BYLINE_DATE.exec(text);
@@ -514,12 +546,10 @@ export function parseArticle(html: string, url: string): NewsletterArticle | nul
     if (!headline) return null;
 
     const open = CONTENT_OPEN.exec(html);
-    const body = open ? divContents(html, open) : null;
+    const body = open ? divContents(html, open) : longFormContents(html);
     if (body === null) return null;
 
-    const paragraphs = [...body.matchAll(PARAGRAPH)]
-        .map((paragraph) => textOf(paragraph[1]!))
-        .filter(Boolean);
+    const paragraphs = bodyParagraphs(body);
     // A page whose body did not parse is not stored as an empty document: a
     // row holding a headline and nothing else is one no citation can point at.
     if (paragraphs.length === 0) return null;

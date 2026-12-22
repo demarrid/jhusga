@@ -251,6 +251,39 @@ const CREDIT_ONLY_PAGE = `
 <div class="article-content"><p>By JANE DOE For The News-Letter</p></div>
 `;
 
+/** A letter typed in `<div>`s, with no `<p>` anywhere in its body. */
+const DIV_BODY_PAGE = `
+<article class="full-article">
+    <h1 class="headline">Letter: the report lacks focus</h1>
+    <p class="authors">By JANE DOE | April 4, 2013</p>
+</article>
+<div class="article-content">
+    <div>I was surprised by the <i>appeal</i> article.</div>
+    <div class="embedded-media"><div class="domphoto-wrap"></div></div>
+    <div>The SGA's side was not reported.</div>
+</div>
+<div class="text-body"><div>Have a tip or story idea?</div></div>
+`;
+
+/** The long-form template: no article-content, and a body in several sections. */
+const LONG_FORM_PAGE = `
+<div class="container frontpage article long-form">
+    <article class="main">
+        <h1 class="headline">Police force bill includes youth funding</h1>
+        <div class="dateline"><p class="authors">By <a href="/staff/x">JANE DOE</a> | February 14, 2019</p></div>
+        <figcaption class="photo-caption">COURTESY OF SOMEONE</figcaption>
+        <div class="intro-graf"><p>Lawmakers introduced bills last week.</p></div>
+    </article>
+</div>
+<div class="container frontpage article long-form">
+    <article class="main">
+        <p>The SGA released referendum results on Feb. 6.</p>
+        <p class="social-share pull-right"><a href="/share">Share</a></p>
+        <div class="related-art-container"><article class="art-above"><p>Another story.</p></article></div>
+    </article>
+</div>
+`;
+
 const ARTICLE_URL =
     "https://www.jhunewsletter.com/article/2025/11/sga-discusses-construction-and-swears-in-new-members-in-semesters-last-meeting";
 
@@ -533,6 +566,27 @@ check(
 check(
     "a page fetched from a URL that is not an article is refused",
     parseArticle(ARTICLE_PAGE, "https://www.jhunewsletter.com/multimedia/pictures") === null,
+);
+
+const divBody = parseArticle(DIV_BODY_PAGE, ARTICLE_URL);
+check(
+    "a body typed in divs is read, and stops where the body does",
+    divBody?.paragraphs.join("|") ===
+    "I was surprised by the appeal article.|The SGA's side was not reported.",
+    divBody?.paragraphs,
+);
+
+const longForm = parseArticle(LONG_FORM_PAGE, ARTICLE_URL);
+check(
+    "a long-form page is read across its sections, without byline, share links or related stories",
+    longForm?.paragraphs.join("|") ===
+    "Lawmakers introduced bills last week.|The SGA released referendum results on Feb. 6.",
+    longForm?.paragraphs,
+);
+check(
+    "a long-form page keeps its byline and date",
+    longForm?.byline === "JANE DOE" && longForm?.publishedOn === "2019-02-14",
+    [longForm?.byline, longForm?.publishedOn],
 );
 
 console.log("\nentities");
