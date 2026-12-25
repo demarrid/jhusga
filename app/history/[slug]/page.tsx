@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import type { CSSProperties, ReactNode } from "react";
+import { Fragment, type CSSProperties, type ReactNode } from "react";
 
 import AiNotice from "@/app/(components)/AiNotice";
 import CitedProse from "@/app/(components)/CitedProse";
@@ -41,7 +41,7 @@ export async function generateMetadata({ params, searchParams }: PageProps<"/his
     const shared = typeof event === "string" ? events.find((record) => record.id === event) : undefined;
     if (shared) {
         const metadata = pageMetadata({
-            title: `${isUpcoming(shared.occurredAt, new Date()) ? "Upcoming · " : ""}${shared.title} · ${topic.title}`,
+            title: `${isUpcoming(shared.occurredAt, new Date(), shared.datePrecision) ? "Upcoming · " : ""}${shared.title} · ${topic.title}`,
             description: eventSummary(shared.content) || topic.description,
             path,
         });
@@ -129,7 +129,7 @@ export default async function HistoryTopicPage({ params, searchParams }: PagePro
 
     const now = new Date();
     const { topic, status, generatedAt, documentCount } = timeline;
-    const events = timeline.events.map((record) => isUpcoming(record.occurredAt, now)
+    const events = timeline.events.map((record) => isUpcoming(record.occurredAt, now, record.datePrecision)
         ? { ...record, title: `Upcoming · ${record.title}`, label: `Upcoming · ${eventLabel(record.label, record.title)}`, outcome: "" as const }
         : { ...record, label: eventLabel(record.label, record.title) });
     const threadColor = new Map(topic.threads.map((thread) => [thread.id, thread.color]));
@@ -165,6 +165,9 @@ export default async function HistoryTopicPage({ params, searchParams }: PagePro
         const key = academicYearKey(record.occurredAt);
         byYear.set(key, [...(byYear.get(key) ?? []), record]);
     }
+    // The record's line turns dotted before the first event still ahead.
+    const firstUpcomingId = timeline.events.find((record) => isUpcoming(record.occurredAt, now, record.datePrecision))?.id;
+    const recordTitle = new Map(timeline.events.map((record) => [record.id, record.title]));
     const initialEventId = typeof event === "string" && placed.some((item) => item.id === event) ? event : null;
 
     return (
@@ -207,6 +210,7 @@ export default async function HistoryTopicPage({ params, searchParams }: PagePro
                                 threads={topic.threads}
                                 details={details}
                                 initialEventId={initialEventId}
+                                now={now.getTime()}
                             />
                         )}
                     </section>
@@ -233,28 +237,34 @@ export default async function HistoryTopicPage({ params, searchParams }: PagePro
                                         </h3>
                                         <ol className={styles.yearEvents}>
                                             {records.map((record) => (
-                                                <li
-                                                    key={record.id}
-                                                    id={`event-${record.id}`}
-                                                    className={styles.recordEvent}
-                                                    style={{ "--thread-color": threadColor.get(record.thread) } as CSSProperties}
-                                                >
-                                                    <p className={styles.recordMeta}>
-                                                        <span>{historySpanLabel(record.occurredAt, record.endedAt, record.datePrecision)}</span>
-                                                        <span className={styles.recordThread}>{threadLabel.get(record.thread)}</span>
-                                                        <span>{HISTORY_EVENT_KIND_LABELS[record.kind]}</span>
-                                                        {record.outcome && (
-                                                            <span className={styles.outcome} data-outcome={record.outcome}>
-                                                                {HISTORY_OUTCOME_LABELS[record.outcome]}
-                                                            </span>
-                                                        )}
-                                                        {record.involvement === "context" && (
-                                                            <span className={styles.contextTag}>Context</span>
-                                                        )}
-                                                    </p>
-                                                    <h4>{record.title}</h4>
-                                                    {details[record.id]}
-                                                </li>
+                                                <Fragment key={record.id}>
+                                                    {record.id === firstUpcomingId && (
+                                                        <li className={styles.upcomingDivider}>
+                                                            <span>Upcoming</span>
+                                                        </li>
+                                                    )}
+                                                    <li
+                                                        id={`event-${record.id}`}
+                                                        className={styles.recordEvent}
+                                                        style={{ "--thread-color": threadColor.get(record.thread) } as CSSProperties}
+                                                    >
+                                                        <p className={styles.recordMeta}>
+                                                            <span>{historySpanLabel(record.occurredAt, record.endedAt, record.datePrecision)}</span>
+                                                            <span className={styles.recordThread}>{threadLabel.get(record.thread)}</span>
+                                                            <span>{HISTORY_EVENT_KIND_LABELS[record.kind]}</span>
+                                                            {record.outcome && (
+                                                                <span className={styles.outcome} data-outcome={record.outcome}>
+                                                                    {HISTORY_OUTCOME_LABELS[record.outcome]}
+                                                                </span>
+                                                            )}
+                                                            {record.involvement === "context" && (
+                                                                <span className={styles.contextTag}>Context</span>
+                                                            )}
+                                                        </p>
+                                                        <h4>{recordTitle.get(record.id)}</h4>
+                                                        {details[record.id]}
+                                                    </li>
+                                                </Fragment>
                                             ))}
                                         </ol>
                                     </section>

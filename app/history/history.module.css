@@ -334,6 +334,20 @@
   background: #ffffff;
 }
 
+/* Between what has happened and what is only planned, the line is dotted. */
+.upcomingDivider {
+  display: flex;
+  align-items: center;
+  min-height: 6rem;
+  padding-left: 1.4rem;
+  border-left: 2px dotted #8a9bb0;
+  color: #5f7185;
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
 .recordEvent:target {
   animation: target-flash 1600ms ease-out;
 }

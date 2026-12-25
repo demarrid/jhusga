@@ -52,6 +52,8 @@ type Props = {
     /** Server-rendered event prose with source chips, keyed by event id. */
     details: Record<string, ReactNode>;
     initialEventId: string | null;
+    /** Epoch milliseconds on the server; the axis is dotted past it. */
+    now: number;
 };
 
 type View = { start: number; span: number };
@@ -442,7 +444,7 @@ type Drag = {
 
 type Brush = { mode: "move" | "left" | "right"; lastX: number; width: number };
 
-export default function Timeline({ events, threads, details, initialEventId }: Props) {
+export default function Timeline({ events, threads, details, initialEventId, now }: Props) {
     const rootRef = useRef<HTMLDivElement>(null);
     const trackRef = useRef<HTMLDivElement>(null);
     const minimapRef = useRef<HTMLDivElement>(null);
@@ -939,6 +941,7 @@ export default function Timeline({ events, threads, details, initialEventId }: P
         brushRef.current = null;
     }
 
+    const nowX = clamp(toX(now), 0, width);
     const toPercent = (x: number) => `${(x / width) * 100}%`;
     const brushLeft = ((view.start - domain.start) / domainSpan) * 100;
     const brushWidth = (view.span / domainSpan) * 100;
@@ -1101,7 +1104,8 @@ export default function Timeline({ events, threads, details, initialEventId }: P
                         );
                     })}
 
-                    <div className={styles.axis} style={{ top: axisY }} aria-hidden="true" />
+                    <div className={styles.axis} style={{ top: axisY, width: nowX }} aria-hidden="true" />
+                    <div className={styles.axis} data-ahead style={{ top: axisY, left: nowX }} aria-hidden="true" />
 
                     {flags.map((flag) => (
                         <FlagView

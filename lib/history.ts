@@ -564,8 +564,21 @@ export function historyDateLabel(
 
 const calendarDay = new Intl.DateTimeFormat("sv-SE", { timeZone: "America/New_York" });
 
-export function isUpcoming(start: Date | null, now: Date): boolean {
-    return start !== null && calendarDay.format(start) > calendarDay.format(now);
+/**
+ * Whether a date is still ahead, by the calendar day in Baltimore. A coarse
+ * date is stored mid-period for drawing, so what counts is the period's
+ * first day: "2026–27 session", drawn at 1 December, is under way from June.
+ */
+export function isUpcoming(start: Date | null, now: Date, precision: HistoryDatePrecision = "day"): boolean {
+    if (!start) return false;
+    const year = start.getUTCFullYear();
+    const month = start.getUTCMonth();
+    const opens =
+        precision === "month" ? new Date(Date.UTC(year, month, 1, 12))
+        : precision === "year" ? new Date(Date.UTC(year, 0, 1, 12))
+        : precision === "session" ? new Date(Date.UTC(month >= 5 ? year : year - 1, 5, 1, 12))
+        : start;
+    return calendarDay.format(opens) > calendarDay.format(now);
 }
 
 export function historySpanLabel(

@@ -222,12 +222,19 @@
 
 .axis {
   position: absolute;
-  right: 0;
   left: 0;
   height: 2px;
   background: #b9c9d8;
   pointer-events: none;
   transform: translateY(-50%);
+}
+
+/* Past today, where events are only planned. */
+.axis[data-ahead] {
+  right: 0;
+  height: 0;
+  border-top: 3px dotted #8a9bb0;
+  background: none;
 }
 
 .spanBar {

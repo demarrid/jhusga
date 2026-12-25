@@ -160,6 +160,12 @@ async function main() {
     await generateHistoryTopic("sexual-violence");
     assert.equal(requests, before + 2, "metadata corrections invalidate extraction and merging");
     assert.equal(events[0]?.batchKey, "2019-2020");
+    document.datedAt = new Date("2100-03-04T12:00:00Z");
+    await generateHistoryTopic("sexual-violence");
+    assert.equal(events[0]?.batchKey, "2099-2100:planned", "what is still ahead merges apart from its year");
+    document.datedAt = new Date("2020-03-04T12:00:00Z");
+    await generateHistoryTopic("sexual-violence");
+    assert.deepEqual(events.map((event) => event.batchKey), ["2019-2020"], "and rejoins it once the date has passed");
 
     const topic = historyTopic("sexual-violence")!;
     topic.terms.push("fixture-term");

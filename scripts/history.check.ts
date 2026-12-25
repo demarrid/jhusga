@@ -32,6 +32,10 @@ const reading = new Date("2027-01-26T17:00:00Z");
 assert.ok(isUpcoming(reading, new Date("2027-01-26T04:59:59Z")));
 assert.ok(!isUpcoming(reading, new Date("2027-01-26T05:00:00Z")));
 assert.ok(!isUpcoming(null, reading));
+assert.ok(!isUpcoming(new Date("2026-12-01T12:00:00Z"), new Date("2026-10-01T12:00:00Z"), "session"), "a session under way is not upcoming");
+assert.ok(isUpcoming(new Date("2027-12-01T12:00:00Z"), new Date("2026-10-01T12:00:00Z"), "session"));
+assert.ok(!isUpcoming(new Date("2027-01-15T12:00:00Z"), new Date("2027-01-02T12:00:00Z"), "month"), "nor is the current month");
+assert.ok(isUpcoming(new Date("2027-01-15T12:00:00Z"), new Date("2026-12-25T12:00:00Z"), "month"));
 
 assert.ok(topic, "the sexual violence topic is registered");
 const patterns = topicPatterns(topic);

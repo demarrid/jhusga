@@ -15,6 +15,7 @@ import { extractDocumentLinks } from "@/lib/links";
 import { buildSessionDirectory, isEmptySeat, type DirectoryMember } from "@/lib/directory";
 import {
     academicYearKey,
+    isUpcoming,
     clampWeight,
     copiedFindings,
     eventKind,
@@ -788,7 +789,15 @@ async function mergeChunk(
             maxTokens: 16_000,
         });
         try {
-            return { events: validateMergedEvents(topic, findings, generated.value), model: generated.model };
+            const events = validateMergedEvents(topic, findings, generated.value);
+            // A maintainer put these on the timeline, so none is off-topic. The
+            // last attempt stands regardless, rather than hold back the rest.
+            const merged = new Set(events.flatMap((event) => event.findings));
+            const omitted = findings.flatMap((finding, index) => (isReviewedFinding(finding) && !merged.has(finding) ? [`f${index + 1}`] : []));
+            if (omitted.length && attempt < 2) {
+                throw new Error(`Finding(s) ${omitted.join(", ")} were left out; each belongs on the timeline, in an event of its own if no other event is the same thing`);
+            }
+            return { events, model: generated.model };
         } catch (error) {
             if (attempt === 2) throw error;
             feedback = `\n\nYour previous response failed validation: ${error instanceof Error ? error.message : String(error)}. ` +
@@ -911,6 +920,10 @@ function withReviewedFindings(document: CandidateDocument, findings: HistoryFind
         }
     }
     return result;
+}
+
+function isReviewedFinding(finding: PlacedFinding): boolean {
+    return REVIEWED_FINDINGS.some((reviewed) => reviewed.documentId === finding.document.id && reviewed.summary === finding.summary);
 }
 
 /** Office words that may follow a name ("Jo Director of Communications") without being its surname. */
@@ -1227,10 +1240,15 @@ export async function generateHistoryTopic(slug: string, options: HistoryRunOpti
     if (copies.drop.size || copies.redate.size) log(`${copies.drop.size} copied finding(s) dropped, ${copies.redate.size} dated to the file they were copied from`);
     result.findings = placed.length;
 
-    // Pass 2, per academic year.
+    // Pass 2, per academic year. What is still ahead merges on its own: told to
+    // keep a preview apart from the reading it announces, the model still made
+    // one event of both, which then counted as begun. Once the day has passed,
+    // the findings rejoin their year and can merge with the record of it.
+    const now = new Date();
     const byYear = new Map<string, PlacedFinding[]>();
     for (const finding of placed) {
-        const key = academicYearKey(finding.date);
+        const year = academicYearKey(finding.date);
+        const key = isUpcoming(finding.date, now, finding.precision) ? `${year}:planned` : year;
         byYear.set(key, [...(byYear.get(key) ?? []), finding]);
     }
 
