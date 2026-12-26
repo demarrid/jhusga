@@ -488,12 +488,15 @@ function renderRuns(runs: InlineRun[], gaps = true, reflow = gaps): ReactNode {
     return runs.map((run, index) => <Run key={index} run={run} gaps={gaps} />);
 }
 
+/** Pixels. The reading column is at most 880 wide, so an inline image this wide goes on its own line. */
+const WIDE_INLINE_IMAGE = 700;
+
 function Run({ run, gaps }: { run: InlineRun; gaps: boolean }) {
     if (run.image) return (
         // Version-bound images retain their dimensions and scale to the reading pane.
         // eslint-disable-next-line @next/next/no-img-element
         <img src={run.image.src} width={run.image.width} height={run.image.height} alt={run.image.alt}
-            className={run.image.inline ? styles.documentInlineImage : styles.documentImage} loading="lazy" />
+            className={!run.image.inline ? styles.documentImage : run.image.width >= WIDE_INLINE_IMAGE ? styles.documentWideInlineImage : styles.documentInlineImage} loading="lazy" />
     );
     if (run.navigationId) return <span id={run.navigationId} className={styles.sectionAnchor} />;
     let node: ReactNode = gaps ? withLineGaps(run.text) : run.text;
