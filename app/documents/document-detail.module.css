@@ -802,6 +802,12 @@
   min-width: 24rem;
 }
 
+/* A label beside its passage ("Date/Time/Location", "Activity") fits the
+   reading column as it is, so it wraps rather than scrolling sideways. */
+.viewer td:not(.viewerLongCell) + .viewerLongCell:nth-child(2):last-child {
+  min-width: 9rem;
+}
+
 /* The officials a resolution is transmitted to: one per line, no gaps. */
 .recipientList {
   margin: -0.5rem 0 1.5rem;
