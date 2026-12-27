@@ -224,7 +224,9 @@ export function pdfItemsToText(pages: PdfTextItem[][]): string {
             } else if (previous && Math.abs(line.x - previous.bodyX) <= 3 && !paragraphBreak
                 && (turned ? /^[a-z]/.test(line.text) : previous.y - line.y > 0
                     && previous.y - line.y <= Math.max(previous.size, line.size) * 2)) {
-                output[last] += ` ${line.text}`;
+                // "second-" and "hand" are one word broken at its hyphen; "pre-" and "and post-" are not.
+                const hyphenated = /\p{L}-$/u.test(output[last]) && /^(?!(?:and|or|to)\b)\p{Ll}/u.test(line.text);
+                output[last] += hyphenated ? line.text : ` ${line.text}`;
                 previous.y = line.y;
             } else {
                 // A sentence carried over a page break is one paragraph.

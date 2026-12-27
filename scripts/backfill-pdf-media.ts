@@ -17,7 +17,7 @@ import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import sharp from 'sharp';
 import { redactPersonalData } from '../lib/archive-redaction';
-import { formattingFreeText, splitSources } from '../lib/docx-refresh';
+import { formattingFreeText, sameLetters, splitSources } from '../lib/docx-refresh';
 import { saveDocumentMedia, type CapturedImage } from '../lib/document-media';
 import { downloadFile, extractPdfText, isPdfFile } from '../lib/drive';
 import { prisma } from '../lib/prisma';
@@ -38,9 +38,6 @@ async function pdfImages(bytes: Uint8Array): Promise<PdfImage[]> {
     }
 }
 
-/** The letters and digits alone: two extractors differ on hyphens, bullets and signature rules. */
-const words = (text: string) => formattingFreeText(text).text.replace(/[^\p{L}\p{N}]/gu, '');
-
 async function main() {
     const [id, flag] = process.argv.slice(2);
     if (!id || (flag && flag !== '--apply')) throw new Error('Usage: backfill-pdf-media.ts DOCUMENT_ID [--apply]');
@@ -51,7 +48,7 @@ async function main() {
     const bytes = await downloadFile(document.driveFileId);
     if (!bytes) throw new Error('Drive did not serve the file');
     const { body } = splitSources(document.content);
-    if (words(redactPersonalData(await extractPdfText(bytes.slice()))) !== words(body)) throw new Error('PDF words differ from the stored document; no media saved');
+    if (!sameLetters(body, redactPersonalData(await extractPdfText(bytes.slice())))) throw new Error('PDF words differ from the stored document; no media saved');
 
     const kept = formattingFreeText(document.content);
     const images: CapturedImage[] = [];

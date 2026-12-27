@@ -49,6 +49,9 @@ const thirdList = secondList?.kind === "list" ? secondList.items[0]?.blocks[0] :
 check("extracted PDF bullets render as three nested lists", thirdList?.kind === "list");
 check("PDF text without bullets retains reading order and page breaks",
     pdfItemsToText([[pdfLine(72, 700, "First")], [pdfLine(72, 700, "Second")]]) === "First\n\nSecond");
+check("a word broken at its hyphen inside a list item is joined", pdfItemsToText([[
+    ...pdfBullet(72, 700, "•", "Diseases due to second-"), pdfLine(90, 682, "hand smoke, both pre-"), pdfLine(90, 664, "and post-term"),
+]]) === "- Diseases due to second-hand smoke, both pre- and post-term");
 check("empty PDF text layers remain empty", pdfItemsToText([[]]) === "");
 const brokenGlyphs = "Subject: Re: Follow up OIE Mee/ng. I’d like to put this on the record before I leave oﬃce: the mee/ng is when most cannot aXend. Vice Provost HewiX announced the changes, which cons/tute a paXern of /mely administra/on. Use and/or, w/ notes, and http://a.b/c/d.";
 check("PDF ligature glyphs are restored when the fault is present", repairPdfGlyphs(brokenGlyphs)

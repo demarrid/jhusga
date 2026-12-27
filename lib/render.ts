@@ -908,7 +908,7 @@ function isValueGrid(rows: TableRow[]): boolean {
     // A minutes row is an item beside a short aside ("All Present", "Chair").
     // A bill's amendment table is two columns of the provision itself, and
     // squeezing the second into that aside collapses both of them.
-    return looksLikeAttendance(rows) || hasTwoLongColumns(rows) || looksLikeDataTable(rows);
+    return looksLikeAttendance(rows) || hasTwoLongColumns(rows) || looksLikeDataTable(rows) || looksLikeSchedule(rows);
 }
 
 /**
@@ -927,6 +927,19 @@ function looksLikeDataTable(rows: TableRow[]): boolean {
     if (header.length < 3 || header.some((cell) => cell.length > 40)) return false;
 
     return rows.slice(1).some((row) => row.cells.filter((cell) => runsText(cell).trim().length > 0).length >= 2);
+}
+
+/**
+ * Two named columns with the passage in the second: "Date/Time/Location" and
+ * "Activity". The minutes template is the other way round, the item first and
+ * a short aside after it, so a passage in the second column is no aside.
+ */
+function looksLikeSchedule(rows: TableRow[]): boolean {
+    if (rows.length < 3 || rows.some((row) => row.cells.length !== 2)) return false;
+    const length = (row: TableRow, column: number) => runsText(row.cells[column]!).trim().length;
+    const [header, ...body] = rows as [TableRow, ...TableRow[]];
+    if ([0, 1].some((column) => length(header, column) === 0 || length(header, column) > 40)) return false;
+    return body.every((row) => length(row, 0) < 80) && body.some((row) => length(row, 1) >= 80);
 }
 
 /** Two different columns each hold a passage, not a label. */

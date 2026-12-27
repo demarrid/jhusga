@@ -17,7 +17,8 @@ export function formattingFreeText(markdown: string): { text: string; map: numbe
         drop(link.index!, link.index! + 1);
         drop(link.index! + 1 + link[1].length, link.index! + link[0].length);
     }
-    for (const marker of markdown.matchAll(/^[ \t]*(?:#{1,6}[ \t]|\d+\.[ \t]|[-*+][ \t])/gm)) drop(marker.index!, marker.index! + marker[0].length);
+    // A list inside a table cell starts its items after a <br>.
+    for (const marker of markdown.matchAll(/(?<=^|<br\s*\/?>)[ \t]*(?:#{1,6}[ \t]|\d+\.[ \t]|[-*+][ \t])/gim)) drop(marker.index!, marker.index! + marker[0].length);
     for (const tag of markdown.matchAll(/<br\s*\/?>/gi)) drop(tag.index!, tag.index! + tag[0].length);
     for (const escape of markdown.matchAll(/\\(?=.)/g)) drop(escape.index!, escape.index! + 1);
     let text = "";
@@ -41,6 +42,16 @@ export function splitSources(content: string): { body: string; sources: string }
 export function sameWords(stored: string, fresh: string): boolean {
     const text = formattingFreeText(stored).text;
     return text.length > 0 && text === formattingFreeText(fresh).text;
+}
+
+/**
+ * Whether two readings of one PDF hold the same letters and digits in order.
+ * Extractors differ on hyphens at line ends, bullets and signature rules.
+ */
+export function sameLetters(stored: string, fresh: string): boolean {
+    const letters = (text: string) => formattingFreeText(text).text.replace(/[^\p{L}\p{N}]/gu, "");
+    const text = letters(stored);
+    return text.length > 0 && text === letters(fresh);
 }
 
 /**

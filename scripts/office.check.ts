@@ -11,7 +11,7 @@
 import { deflateRawSync } from "node:zlib";
 import { csvCellRanges, formatDelimited, parseCsvLine } from "../lib/csv";
 import { docxToMarkdown, docxToText, xlsxSheets, xlsxToText } from "../lib/office";
-import { relocateQuote, sameWords, splitSources } from "../lib/docx-refresh";
+import { relocateQuote, sameLetters, sameWords, splitSources } from "../lib/docx-refresh";
 
 let failures = 0;
 function check(label: string, condition: boolean, detail?: unknown) {
@@ -318,6 +318,13 @@ const stored = splitSources(plainAgenda);
 check("an archive record's Sources footer is set apart from its body",
     stored.body.endsWith("Motion approved") && stored.sources.startsWith("## Sources\n"), stored);
 check("a fresh Word conversion with the same words is a formatting-only change", sameWords(stored.body, formattedAgenda));
+const plainCell = "| Date | Activity |\n| --- | --- |\n| Sunday, 20182:00 PM | Questions:What next?Why? |";
+const brokenCell = "| Date | Activity |\n| --- | --- |\n| Sunday, 2018<br>2:00 PM | Questions:<br>- What next?<br>   - Why? |";
+check("line breaks and bullets restored in a table cell are formatting-only", sameWords(plainCell, brokenCell));
+check("a citation on glued cell lines moves to the restored lines",
+    relocateQuote(brokenCell, "Sunday, 20182:00 PM")?.quote === "Sunday, 2018<br>2:00 PM");
+check("two readings of a PDF may differ in bullets and hyphens, not letters",
+    sameLetters("themes: •  secondhand smoke", "themes:\n\n- second-hand smoke") && !sameLetters("secondhand smoke", "second-hand smokes"));
 check("a changed word is not formatting-only", !sameWords(stored.body.replace("Salem", "Sam"), formattedAgenda));
 const tour = relocateQuote(formattedAgenda, "Homewood Outreach Programs Tour [Link] — Salem Reiner (25 min)");
 check("a citation broken by a new link moves onto the same words",

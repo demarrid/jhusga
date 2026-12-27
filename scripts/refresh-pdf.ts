@@ -7,6 +7,11 @@ import { recordDocumentVersion } from "../lib/document-version-history";
  * Dry run by default. The old extractor must reproduce the published text
  * exactly: this is a formatting migration, never a way to publish source edits
  * or bypass a held revision. No model calls or Drive revisions are needed.
+ *
+ * An archive import (text run together, with a Sources footer) is refreshed when
+ * the PDF has the same letters and digits in the same order; its footer stays,
+ * and every citation must land on the same words. Images saved with the old
+ * text do not carry over: run scripts/backfill-pdf-media.ts again afterwards.
  */
 import { readFileSync } from "node:fs";
 import { createHash } from "node:crypto";
@@ -15,6 +20,7 @@ import { extractPdfText, isPdfFile } from "../lib/drive";
 import { sanitizeExport, deriveDescription } from "../lib/markdown";
 import { redactPersonalData } from "../lib/archive-redaction";
 import { findQuote } from "../lib/anchor";
+import { relocateQuote, sameLetters, splitSources } from "../lib/docx-refresh";
 import { prisma } from "../lib/prisma";
 import { recordContributors, reanchorDocument } from "../lib/sync";
 import { indexDocumentPassages } from "../lib/search";
@@ -31,13 +37,21 @@ async function main() {
         || document.reviewState !== "published") throw new Error("Requires a published PDF.");
     const bytes = new Uint8Array(readFileSync(pdfPath));
     const legacy = redactPersonalData(sanitizeExport((await extractText(bytes.slice(), { mergePages: true })).text));
-    const content = redactPersonalData(await extractPdfText(bytes.slice()));
-    if (document.content !== legacy && document.content !== content) {
+    const extracted = redactPersonalData(await extractPdfText(bytes.slice()));
+    const stored = splitSources(document.content);
+    const archived = document.discoveredVia === "archive" && stored.sources !== "" && sameLetters(stored.body, extracted);
+    const content = archived ? `${extracted}\n\n${stored.sources}` : extracted;
+    if (!archived && document.content !== legacy && document.content !== content) {
         throw new Error("PDF differs from the published source; use the normal sync/review workflow.");
     }
     const annotations = await prisma.documentAnnotation.findMany({ where: { documentId } });
     const quoteUpdates = annotations.flatMap(annotation => {
         if (findQuote(content, annotation.content)) return [];
+        if (archived) {
+            const moved = relocateQuote(content, annotation.content, annotation.startOffset === null ? undefined
+                : { content: document.content, startOffset: annotation.startOffset });
+            return moved ? [{ id: annotation.id, content: moved.quote }] : [];
+        }
         const oldAnchor = findQuote(legacy, annotation.content);
         if (!oldAnchor) return [];
         // A quote spanning list items can contain the original PDF's literal
@@ -89,8 +103,9 @@ async function main() {
     // Rerunnable if a downstream step fails after the content was saved.
     console.log(await reanchorDocument(documentId, content));
     await indexDocumentPassages(documentId, content);
-    await recordContributors(documentId, content);
-    console.log("PDF text, citation anchors, search passages, and parsed contributors refreshed.");
+    // The same words name the same people, and reading them again calls a model.
+    if (!archived) await recordContributors(documentId, content);
+    console.log(`PDF text, citation anchors${archived ? " and search passages" : ", search passages, and parsed contributors"} refreshed.`);
 }
 
 main().catch(error => {

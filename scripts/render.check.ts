@@ -400,6 +400,30 @@ check(
     )[0].kind === "table",
 );
 check(
+    "a schedule with its passages in the second column is a table",
+    renderDocument(
+        [
+            "| **Date/Time/Location** | **Activity** |",
+            "| --- | --- |",
+            "| Sunday, September 30th<br>2:00 PM<br>Gilman Atrium | Interviews of the two candidates. This meeting is open to anyone in SGA and to the public.<br>- What are your strengths? |",
+            "| Monday, October 1st | Email |",
+        ].join("\n"),
+        [],
+    )[0].kind === "table",
+);
+check(
+    "minutes with a long item before a short aside stay prose under a header",
+    renderDocument(
+        [
+            "| Item | Lead |",
+            "| :---- | ----: |",
+            "| The Senate shall consider the bill at its next meeting, and the Chair shall circulate it beforehand. | Chair |",
+            "| Closing | All |",
+        ].join("\n"),
+        [],
+    )[0].kind === "layout",
+);
+check(
     "an agenda of short items next to All Present is still prose",
     renderDocument(
         [
