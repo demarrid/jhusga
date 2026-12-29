@@ -5,6 +5,8 @@ import { amendmentReviewMessage } from "@/lib/amendment-clearance";
 import type { DocumentSection } from "@/lib/outline";
 import { loadDocumentMedia } from "@/lib/document-media";
 import type { DocumentImage } from "@/lib/document-images";
+import { pdfImageMarkers } from "@/lib/pdf-image-markers";
+import { isPdfFile } from "@/lib/drive";
 import { sanitizeExport } from "@/lib/markdown";
 import { unstable_cache } from "next/cache";
 import {
@@ -37,7 +39,10 @@ import { compareNamesBySurname } from "@/lib/contributors";
 import { isMeetingRole, meetingForDocument, type MeetingRole } from "@/lib/meetings";
 import { prisma } from "@/lib/prisma";
 import { renderDocument, type Block } from "@/lib/render";
-import { linksToSource, protectSourceLinks, sourceAccess, type SourceAccess } from "@/lib/source-redaction";
+import { publicArchiveData } from "@/lib/public-archive";
+import { isPersonalDocument, redactPersonalData } from "@/lib/archive-redaction";
+import { originalBlocked, requiresReview } from "@/lib/release-review";
+import { protectSourceLinks, sourceAccess, type SourceAccess } from "@/lib/source-redaction";
 import type { SectionStatus } from "@/lib/sections";
 import { demoModeEnabled } from "@/lib/data-mode";
 import { documentPath, isDocumentAlias, isDocumentUuid, type DocumentAlias } from "@/lib/document-path";
@@ -81,7 +86,6 @@ export type DocumentListing = {
      * document has no folder path to show in its place.
      */
     discoveredVia: string;
-    source: string;
     sessionNumber: number | null;
     driveCreatedTime: Date | null;
     driveModifiedTime: Date | null;
@@ -193,7 +197,6 @@ const listingSelect = {
     meetingRole: true,
     folderPath: true,
     discoveredVia: true,
-    source: true,
     sessionNumber: true,
     driveCreatedTime: true,
     driveModifiedTime: true,
@@ -219,8 +222,18 @@ function shownSummary(summary: { content: string; status: string } | null): stri
 }
 
 function toListing(document: ListingRow): DocumentListing {
-    return {
-        ...document,
+    return publicArchiveData({
+        id: document.id,
+        slug: document.slug,
+        description: document.description,
+        meetingRole: document.meetingRole,
+        folderPath: document.folderPath,
+        discoveredVia: document.discoveredVia,
+        sessionNumber: document.sessionNumber,
+        driveCreatedTime: document.driveCreatedTime,
+        driveModifiedTime: document.driveModifiedTime,
+        createdAt: document.createdAt,
+        datedAt: document.datedAt,
         title: document.displayTitle || document.title,
         driveTitle: document.title,
         kind: isDocumentKind(document.kind) ? document.kind : "unknown",
@@ -231,7 +244,7 @@ function toListing(document: ListingRow): DocumentListing {
             role: entry.role,
         })),
         aiDateValue: document.aiDateValue,
-    };
+    });
 }
 
 function findRankOf(document: DocumentListing, query: string | undefined): number {
@@ -352,7 +365,7 @@ function documentPageKey(
  */
 const cachedDocumentPage = unstable_cache(
     loadDocumentPage,
-    ["getDocumentPage-v3"],
+    ["getDocumentPage-v4"],
     { tags: [ARCHIVE_CACHE_TAG], revalidate: ARCHIVE_CACHE_SECONDS },
 );
 
@@ -832,7 +845,7 @@ const cachedDocument = (documentId: string) => unstable_cache(
     loadDocument,
     // v5: images carry `seal`. v6: documents carry `slug`. v7: document tags.
     // v8: `filedCopies`.
-    ["document-detail-v10"],
+    ["document-detail-v12"],
     { tags: documentCacheTags(documentId), revalidate: DOCUMENT_CACHE_SECONDS },
 );
 
@@ -902,7 +915,7 @@ export async function loadDocument(
             redactedSource: { select: { status: true } },
             duplicates: {
                 select: {
-                    id: true, driveFileId: true, source: true, content: true, discoveredVia: true,
+                    id: true, title: true, driveFileId: true, source: true, content: true, discoveredVia: true,
                     mimeType: true, folderPath: true, redactedSource: { select: { status: true } },
                 },
                 orderBy: { driveFileId: "asc" },
@@ -952,6 +965,11 @@ export async function loadDocument(
     });
 
     if (!document) return null;
+    // Decide access from the current family BEFORE replacing text with a snapshot.
+    const family = [document, ...document.duplicates];
+    const restricted = originalBlocked(family) || family.some(row =>
+        row.redactedSource || requiresReview(row.title, row.content));
+    const currentTitle = document.title;
     let historical = false;
     let imageVersionTime = document.driveModifiedTime;
     if (versionId && document.discoveredVia !== "archive") {
@@ -966,7 +984,9 @@ export async function loadDocument(
         if (version.revision.content !== document.content &&
             sanitizeExport(version.revision.content) !== document.content) {
             historical = true;
-            document.content = version.revision.content;
+            document.content = redactPersonalData(version.revision.content, {
+                personal: isPersonalDocument(currentTitle) || isPersonalDocument(version.revision.title),
+            });
             document.title = version.revision.title;
             document.displayTitle = "";
             document.description = "";
@@ -1050,14 +1070,13 @@ export async function loadDocument(
         match.agendaPath = documentPath(agenda);
         const links = agendaSectionLinks(agenda.content, match.sectionId);
         match.linkedDocumentIds = agendaTargets.filter(row => !hidden.has(row.id) && links.some(link => link.fileId === row.driveFileId)).map(row => row.id);
-        match.linkedUrls = links.map(link => link.url);
+        match.linkedUrls = [];
     }
-    const agendaUnresolvedLinks = new Map<string, UnresolvedLink>();
     for (const link of agendaLinks) {
         const target = agendaTargets.find(row => row.driveFileId === link.fileId);
         if (target && !hidden.has(target.id) && target.id !== document.id && !matchedCounterparts.some(row => row.id === target.id)) {
             if (!agendaReferences.has(target.id)) agendaReferences.set(target.id, toRelated(target, link.text));
-        } else if (!target) agendaUnresolvedLinks.set(link.fileId, { url: link.url, text: link.text, source: link.source });
+        }
     }
 
     const outgoing = extractDocumentLinks(document.content);
@@ -1071,13 +1090,11 @@ export async function loadDocument(
         ] },
         select: { ...relatedSelect, driveFileId: true, slugs: { select: { slug: true } } },
     }) : [];
-    const heldTargets = new Set(linkedTargets.map(row => row.driveFileId));
     const directReferences = new Map<string, RelatedDocument>();
     for (const link of outgoing) {
         const target = linkedTargets.find(row => row.driveFileId === link.fileId);
         if (target && !hidden.has(target.id) && target.id !== document.id && !directReferences.has(target.id)) directReferences.set(target.id, { ...toRelated(target, link.text), sourceOffset: link.offset });
     }
-    const unresolvedLinks = outgoing.filter((link) => !heldTargets.has(link.fileId));
     for (const link of internal) {
         const target = linkedTargets.find(row => row.id === link.documentId || row.slugs.some(claim => claim.slug === link.documentId));
         if (target && !hidden.has(target.id) && target.id !== document.id && !directReferences.has(target.id)) {
@@ -1090,10 +1107,22 @@ export async function loadDocument(
             orderBy: { checkedAt: "desc" }, select: { reason: true },
         }).catch(() => null)
         : null;
-    const access = sourceAccess({ ...document, redactedSourceStatus: document.redactedSource?.status ?? null });
+    function accessFor(row: NonNullable<typeof document> | NonNullable<typeof document>["duplicates"][number]) {
+        const reporting = row.discoveredVia === "newsletter" || row.discoveredVia === "gazette";
+        return sourceAccess({ ...row,
+            source: reporting ? row.source : `/api/documents/${row.id}/original`,
+            redactedSourceStatus: row.redactedSource?.status ?? (restricted ? "pending" : null),
+        });
+    }
+    const access = accessFor(document);
+    const destinations = new Map<string, string>();
+    for (const link of outgoing) {
+        const target = linkedTargets.find(row => row.driveFileId === link.fileId);
+        if (target && !hidden.has(target.id) && target.id !== document.id) destinations.set(link.url, documentPath(target));
+    }
     const media = await loadDocumentMedia(document.id, document.content, versionId, imageVersionTime);
 
-    return {
+    return publicArchiveData<DocumentDetail>({
         slug: document.slug,
         meetingRole,
         counterpart:
@@ -1101,22 +1130,17 @@ export async function loadDocument(
                 ? { role: wantedRole, documents: matchedCounterparts.map((row) => toRelated(row)) }
                 : null,
         agendaReferences: [...agendaReferences.values()],
-        agendaUnresolvedLinks: [...agendaUnresolvedLinks.values()],
+        agendaUnresolvedLinks: [],
         agendaMatches,
         agendaOutline: selectedAgenda ? { id: selectedAgenda.id, slug: selectedAgenda.slug, sections: agendaOutlineWithLinks(selectedAgenda.content, link => {
             const target = agendaTargets.find(row => row.driveFileId === link.fileId);
-            if (target?.id === document.id || matchedCounterparts.some(row => row.id === target?.id)) return undefined;
+            if (!target || hidden.has(target.id) || target.id === document.id || matchedCounterparts.some(row => row.id === target?.id)) return undefined;
             return { title: link.text || (target ? toRelated(target).title : "Document"),
                 href: target ? documentPath(target) : link.url };
         }) } : undefined,
         references: [...directReferences.values()].sort((a, b) => (a.sourceOffset ?? 0) - (b.sourceOffset ?? 0)),
         referencedBy: document.referencesIn.map((edge) => toRelated(edge.fromDocument)),
-        unresolvedLinks: unresolvedLinks.filter(link => !linksToSource(link.url, access.protectedIds)).map((link) => ({
-            sourceOffset: link.offset,
-            url: link.url,
-            text: link.text,
-            source: link.source,
-        })),
+        unresolvedLinks: [],
         restatement: document.summary
             ? {
                 content: document.summary.content,
@@ -1140,7 +1164,7 @@ export async function loadDocument(
         discoveredVia: document.discoveredVia,
         matchedPhrases: document.matchedPhrases,
         source: access.href ?? "",
-        sourceAccess: access,
+        sourceAccess: { ...access, protectedIds: [] },
         content: document.content,
         sessionNumber: document.sessionNumber,
         isCurrentSession: document.sessionNumber === SESSION_NUMBER,
@@ -1151,7 +1175,7 @@ export async function loadDocument(
             format: copyFormatLabel(copy.mimeType),
             folderPath: copy.folderPath,
             // A copy's original holds the same personal details as this one's.
-            sourceHref: sourceAccess({ ...copy, redactedSourceStatus: copy.redactedSource?.status ?? null }).href,
+            sourceHref: accessFor(copy).href,
         })),
         driveCreatedTime: document.driveCreatedTime,
         driveModifiedTime: document.driveModifiedTime,
@@ -1164,7 +1188,10 @@ export async function loadDocument(
         // exactly as it came out of Drive -- and only the parse differs.
         // The "## Sources" footer of an archive record links the Drive file too.
         blocks: protectSourceLinks(renderDocument(document.content, document.documentAnnotations, {
-            images: await markSiteSeals(media.images),
+            // A PDF's pictures are noted in its text, never shown.
+            images: isPdfFile({ name: document.title, mimeType: document.mimeType })
+                ? pdfImageMarkers(document.id, document.content)
+                : await markSiteSeals(media.images),
             smallCaps: media.smallCaps,
             superscript: media.superscript,
             navigationTargets: agendaMatches.map(match => ({ id: `minutes-${match.startOffset}`, offset: match.startOffset })),
@@ -1184,7 +1211,7 @@ export async function loadDocument(
                 ? heldNotice(document.heldReason) + (amendmentReview ? " Latest check: " + amendmentReviewMessage(amendmentReview.reason) : "")
                 : null,
         anyoneCanEdit: document.anyoneCanEdit,
-    };
+    }, destinations);
 }
 
 /** Distinct kinds actually present, for building filters without empty options. */

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import sharp from 'sharp';
+import { imageDigest } from '../lib/release-review';
 import type { Prisma } from '@prisma/client';
 import { captureDocumentMedia, saveDocumentMedia, loadDocumentImages, mediaTextHash } from '../lib/document-media';
 import { sanitizeExport } from '../lib/markdown';
@@ -53,20 +54,31 @@ async function main() {
     const first = saved;
     await saveDocumentMedia(tx, 'version', { content: 'different', images: [] });
     assert.equal(saved, first, 'retries must not rewrite a saved version');
+    const asset = { id: 'image', versionId: 'version', alt: 'Chart', bytes: png, mimeType: 'image/png' };
+    delete process.env.ARCHIVE_IMAGE_APPROVALS;
     const whereQueries: unknown[] = [];
     Object.assign(globalThis, { prisma: {
-        documentMedia: { findFirst: async (query: { where: unknown }) => { whereQueries.push(query.where); return { images: [{ id: 'image', offset: 0, inline: false, alt: 'Chart', width: 3, height: 2 }] }; } },
+        documentMedia: { findFirst: async (query: { where: unknown }) => { whereQueries.push(query.where); return { images: [{ ...asset, offset: 0, inline: false, width: 3, height: 2 }] }; } },
         documentImage: { findFirst: async ({ where }: { where: { id: string; media: { version: { status: string } } } }) => {
             assert.equal(where.media.version.status, 'published');
-            return where.id === 'public' ? { bytes: png, mimeType: 'image/png' } : null;
+            return where.id === 'image' ? asset : null;
         } },
     } });
+    const { GET } = await import('../app/api/document-images/[imageId]/route');
+    const readImage = () => GET(new Request('https://example.test'), { params: Promise.resolve({ imageId: 'image' }) });
+    assert.equal((await readImage()).status, 404);
+    assert.deepEqual(await loadDocumentImages('doc', capture.content, 'version'), []);
+    process.env.ARCHIVE_IMAGE_APPROVALS = 'image:' + imageDigest(asset);
     const images = await loadDocumentImages('doc', capture.content, 'version');
     assert.equal(images[0].src, '/api/document-images/image');
     assert.deepEqual(whereQueries[0], { contentHash: mediaTextHash(capture.content), version: { id: 'version', status: 'published', revision: { documentId: 'doc' } } });
-    const { GET } = await import('../app/api/document-images/[imageId]/route');
     assert.equal((await GET(new Request('https://example.test'), { params: Promise.resolve({ imageId: 'held-or-missing' }) })).status, 404);
-    const response = await GET(new Request('https://example.test'), { params: Promise.resolve({ imageId: 'public' }) });
+    const response = await readImage();
+    asset.alt = 'Changed';
+    assert.equal((await readImage()).status, 404);
+    asset.alt = 'Chart';
+    asset.bytes = Buffer.from('changed');
+    assert.equal((await readImage()).status, 404);
     assert.equal(response.headers.get('Content-Type'), 'image/png');
     assert.equal(response.headers.get('X-Content-Type-Options'), 'nosniff');
     assert.equal(response.headers.get('Cache-Control'), 'no-store');

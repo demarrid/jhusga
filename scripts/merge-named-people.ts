@@ -38,7 +38,7 @@ const PEOPLE: [keep: string, ...rows: string[]][] = [
     ["Rachelle Hernandez", "Rachel H", "Rachel Hernandez", "Rachelle Hernandez"],
     ["Cynthia Sanchez Hidalgo", "Cynthia Hidalgo", "Cynthia Hidalgo-Sanchez", "Sanchez Hidalgo", "Cynthia Sanchez Hidalgo"],
     ["Rachel Huang", "R Huang", "Rachel Huang"],
-    ["Tim Huang", "T. Huang", "Tim Huang"],
+    ["Timothy Huang", "Tim Huang", "T. Huang", "Timothy Huang"],
     ["Kobi Khong", "President Khong", "Kobi Khong"],
     // The attendance sheet spells it out; "San" is one document's typo.
     ["Sienna Sian Kim", "Sienna Kim", "Sienna San Kim", "Sienna Sian Kim"],
@@ -87,7 +87,13 @@ const PEOPLE: [keep: string, ...rows: string[]][] = [
     ["Kimberly Zou", "Kim Zou", "Kimberly Zou"],
     ["Brittini Brown", "Britni Brown", "Brittini Brown"],
     ["Lainie Rutkow", "Lainie Rutkov", "Lainie Rutkow"],
-    ["Brittini Brown", "Dr. Brown", "Brittini Brown"],
+    ["Brittini Brown", "Dr. Brown", "Brittany Brown", "Britney Brown", "Brittini Brown"],
+    // Spelled as on their offices' staff pages; the others are how the
+    // 12/8/26 recording was transcribed.
+    ["Tranay Price", "Trinae Price", "Tranay Price"],
+    ["Ryan Appling", "Ryan Adling", "Ryan Appling"],
+    ["Debi Denney", "Debbie Denny", "Debi Denney"],
+    ["Claire Runquist", "Claire Redquist", "Claire Runquist"],
     ["Susan Kulesa Boswell", "Dean Boswell", "S. Boswell", "Susan Boswell", "Susan Kulesa Boswell"],
     ["Matthew Brown", "Senator Brown", "Matt Brown", "Matthew Brown"],
     ["Samuel Mollin", "Sam M", "Sam Mollin", "Samuel Mollin"],

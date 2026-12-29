@@ -1,3 +1,4 @@
+import { approvedImages, imageDigest } from "./release-review";
 import { createHash } from "node:crypto";
 import sharp from "sharp";
 import type { Prisma } from "@prisma/client";
@@ -68,20 +69,28 @@ export async function loadDocumentImages(documentId: string, content: string, ve
 
 /** Images, small caps and superscripts, with the same guarantee as `loadDocumentImages`. */
 export async function loadDocumentMedia(documentId: string, content: string, versionId?: string, modifiedAt?: Date | null): Promise<{ images: DocumentImage[]; smallCaps: SmallCapsRange[]; superscript: SmallCapsRange[] }> {
+    const approvals = approvedImages();
     const media = await prisma.documentMedia.findFirst({
         where: { contentHash: mediaTextHash(content), version: { status: "published", revision: { documentId },
             ...(versionId ? { id: versionId } : { sourceModifiedTime: modifiedAt ?? null }) } },
         orderBy: { createdAt: "desc" },
-        select: { smallCaps: true, superscript: true, images: { orderBy: { ordinal: "asc" }, select: { id: true, offset: true, inline: true, alt: true, width: true, height: true } } },
+        select: { smallCaps: true, superscript: true, images: { where: { id: { in: [...approvals.keys()] } }, orderBy: { ordinal: "asc" }, select: { id: true, versionId: true, bytes: true, mimeType: true, offset: true, inline: true, alt: true, width: true, height: true } } },
     });
     return {
-        images: (media?.images ?? []).map(({ id, ...image }) => ({ ...image, src: `/api/document-images/${id}` })),
+        images: (media?.images ?? []).flatMap(image => {
+            if (!approvals.has(image.id) || approvals.get(image.id) !== imageDigest(image)) return [];
+            const { id, offset, inline, alt, width, height } = image;
+            return [{ offset, inline, alt, width, height, src: `/api/document-images/${id}` }];
+        }),
         smallCaps: storedSmallCaps(media?.smallCaps, content.length),
         superscript: storedSmallCaps(media?.superscript, content.length),
     };
 }
 
 export async function loadPublishedImage(id: string) {
-    return prisma.documentImage.findFirst({ where: { id, media: { version: { status: "published" } } },
-        select: { bytes: true, mimeType: true } });
+    const expected = approvedImages().get(id);
+    if (!expected) return null;
+    const image = await prisma.documentImage.findFirst({ where: { id, media: { version: { status: "published" } } },
+        select: { id: true, versionId: true, alt: true, bytes: true, mimeType: true } });
+    return image && imageDigest(image) === expected ? image : null;
 }

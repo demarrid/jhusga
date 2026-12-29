@@ -230,6 +230,42 @@ function highlighted(blocks: Block[], id: string): string {
         .join("");
 }
 
+const nomineeNames = ["KOBI KHONG", "NASREEN NAQCI", "SHALALA LENY", "VANESSA HAN"];
+const deck = [
+    "# KSAS CURRICULUM COMMITTEE NOMINATIONS", "PRESENTED BY VICE PRESIDENT KOBI KHONG",
+    "## KSAS — CURRICULUM — COMMITTEE", "Composed of 4 faculty and 4 students.",
+    "Students are nominated for by the", "## SGA.", "Pitch Deck      2",
+    "## NOMINEES — " + nomineeNames.join("        "),
+    "P UB L I C H E A L TH   MOLECULAR &  CHEMISTRY  SOCIOLOGY /   STUDIES CELLULAR BIOLOGY INTERNATIONAL " +
+        "/ PUBLIC HEALTH ACADEMIC AFFAIRS STUDIES KSAS SHARED STUDIES VICE CHAIR MINOR IN HISTORY GOVERNANCE SGA " +
+        "REPRESENTATIVE ACADEMIC AFFAIRS CRITICAL DIASPORA CHAIR INITIATIVE MEMBER",
+    "## Sources", "[Original](https://example.org/source.pdf)",
+].join("\n\n");
+const rosterStart = deck.indexOf("## NOMINEES");
+const profiles = renderDocument(deck, [
+    { id: "students", startOffset: deck.indexOf("Composed"), endOffset: deck.indexOf("Pitch Deck") },
+    { id: "names", startOffset: rosterStart, endOffset: deck.indexOf("\n", rosterStart) },
+], { images: nomineeNames.map(name => ({
+    offset: deck.indexOf(name, rosterStart), inline: true, src: "", marker: true, alt: name, width: 0, height: 0,
+})) });
+const profileText = profiles.map(block => "runs" in block ? runsText(block.runs) : "").join("\n");
+check("the PDF roster reads down each column and keeps the four image notes with their names",
+    profileText.includes("KOBI KHONG\nPUBLIC HEALTH STUDIES\nKSAS SHARED GOVERNANCE SGA REPRESENTATIVE") &&
+    profileText.includes("NASREEN NAQCI\nMOLECULAR & CELLULAR BIOLOGY / PUBLIC HEALTH STUDIES\nACADEMIC AFFAIRS CHAIR") &&
+    profileText.includes("SHALALA LENY\nCHEMISTRY\nACADEMIC AFFAIRS VICE CHAIR") &&
+    profileText.includes("VANESSA HAN\nSOCIOLOGY / INTERNATIONAL STUDIES\nMINOR IN HISTORY\nCRITICAL DIASPORA INITIATIVE MEMBER") &&
+    nomineeNames.every(name => profiles.some(b => b.kind === "heading" && runsText(b.runs) === name &&
+        b.runs.filter(r => r.image).length === 1 && b.runs[0].image?.alt === name)));
+check("the deck retains citation anchors, outline links and source link",
+    highlighted(profiles, "students").endsWith("Students are nominated for by the SGA.") &&
+    highlighted(profiles, "names") === "NOMINEES" + nomineeNames.join("") &&
+    allRuns(profiles).filter(run => run.anchor).length === 2 &&
+    allRuns(profiles).some(run => run.href === "https://example.org/source.pdf") &&
+    documentSections(deck, { anchored: blockSectionIds(profiles) }).map(s => s.title).join("|") ===
+        "KSAS CURRICULUM COMMITTEE|NOMINEES|Sources" && !profileText.includes("Pitch Deck"));
+check("a changed slide keeps the original text instead of applying an outdated column layout",
+    runsText(allRuns(renderDocument(deck.replace("CHEMISTRY", "PHYSICS"), []))).includes("PHYSICS"));
+
 const doc = [
     "# SGA Constitution",
     "",
@@ -753,6 +789,17 @@ check(
     ).size === 1,
     allRuns(spans).map((run) => run.annotationId).filter(Boolean),
 );
+
+const shared = "1. **Discussion**\n\n   a. Winter retreat and next steps";
+const start = shared.indexOf("Winter");
+const citedList = allRuns(renderDocument(shared, [
+    { id: "short", startOffset: start, endOffset: start + 14 },
+    { id: "long", startOffset: start, endOffset: shared.length },
+]));
+check("overlapping citations in a list keep both jump targets and one highlight",
+    citedList.filter(run => run.anchor && run.annotationId === "long").length === 1 &&
+    citedList.filter(run => run.navigationId === "annotation-short").length === 1 &&
+    citedList.filter(run => run.annotationId === "long").map(run => run.text).join("") === shared.slice(start));
 
 // Spreadsheets. Stored as the raw export, shown as a table, with the offsets
 // still pointing at the CSV underneath.

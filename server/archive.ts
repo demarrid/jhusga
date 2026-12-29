@@ -1,5 +1,6 @@
 'use server'
 
+import { publicRevision } from "@/lib/public-archive";
 import { listedOnly } from "@/lib/document-listing";
 import { SESSION_NUMBER } from "@/config/sga";
 import { collapseUnchanged, diffLines } from "@/lib/diff";
@@ -285,7 +286,7 @@ export async function compareDocuments(
 
     if (!before || !after) return null;
 
-    const diff = diffLines(before.content, after.content);
+    const diff = diffLines(publicRevision(before.content, before.title), publicRevision(after.content, after.title));
 
     return {
         before: {
@@ -420,17 +421,17 @@ export async function compareRevisions(
     const [before, after] = await Promise.all([
         prisma.documentRevision.findFirst({
             where: { id: beforeRevisionId, versions: { some: { status: "published" } } },
-            select: { content: true, documentId: true },
+            select: { content: true, documentId: true, title: true },
         }),
         prisma.documentRevision.findFirst({
             where: { id: afterRevisionId, versions: { some: { status: "published" } } },
-            select: { content: true, documentId: true },
+            select: { content: true, documentId: true, title: true },
         }),
     ]);
 
     if (!before || !after || before.documentId !== after.documentId) return null;
 
-    const diff = diffLines(before.content, after.content);
+    const diff = diffLines(publicRevision(before.content, before.title), publicRevision(after.content, after.title));
     return {
         added: diff.added,
         removed: diff.removed,

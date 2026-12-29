@@ -89,7 +89,6 @@ function toListing(document: RawDocument) {
         kind: documentKind(document.kind),
         folderPath: document.folderPath,
         discoveredVia: document.discoveredVia,
-        source: document.source,
         sessionNumber: document.sessionNumber,
         driveCreatedTime: date(document.driveCreatedTime),
         driveModifiedTime: date(document.driveModifiedTime),
@@ -120,6 +119,7 @@ export function demoDocument(documentId: string) {
 
     return {
         ...toListing(document),
+        source: document.source,
         content: document.content,
         // The demo fixtures are all SGA documents, which need no excuse to be
         // in an SGA archive; see matchedPhrases on DocumentDetail.

@@ -22,7 +22,7 @@ export const metadata: Metadata = pageMetadata({
 export default function Terms() {
     return <div className={styles.page}>
         <DiscussionHeader eyebrow="Site information" title="Terms, corrections and removal" compact>
-            <p>How the site works, what it is not, and how to get something fixed. Last updated December 10, 2026.</p>
+            <p>How the site works, what it is not, and how to get something fixed. Last updated December 28, 2026.</p>
         </DiscussionHeader>
         <div className={styles.content}><div className={styles.rulesList}>
         <section className={styles.rule} id="unofficial">
@@ -41,11 +41,11 @@ export default function Terms() {
         <section className={styles.rule} id="forum">
             <h2>The discussion forum</h2>
             <p>Posting needs a university email address and is covered by the <Link href="/discussion/rules">forum rules</Link>. Do not post threats, harassment, intimidation, discrimination, other people&apos;s private information, anything that pretends to come from someone you are not, or anything you do not have the right to share. Students and staff remain bound by their university&apos;s own conduct policies when they post here.</p>
-            <p>You are responsible for what you post, and you let the site display it permanently. Moderators can hide posts that break the rules, and every moderation action is listed in public.</p>
+            <p>You are responsible for what you post, and you let the site display it permanently. Moderators can remove or restore posts. The public log lists recent decisions and may include a moderator-approved redacted copy of a held or removed submission with its rule category. Private review notes stay confidential.</p>
         </section>
         <section className={styles.rule} id="corrections">
             <h2>Corrections and removal</h2>
-            <p>The archive exists to keep the SGA&apos;s public record public. Accurate records stay up, including the names of the people they name, even when someone would prefer they did not.</p>
+            <p>The archive exists to keep the SGA&apos;s public record public. We generally keep accurate records online, including the names of the people they name, even when someone would prefer they did not.</p>
             <p>Email <a href={CORRECTIONS_MAILTO}>{CORRECTIONS_EMAIL}</a> with a link to the page for any of these, which will be acted on:</p>
             <ul>
                 <li><strong>Errors the site made.</strong> A wrong name match, a summary or timeline entry that misstates its source, or a wrong title or date is corrected. The archived document itself is not changed.</li>
@@ -53,7 +53,7 @@ export default function Terms() {
                 <li><strong>Copyright notices</strong> that meet the requirements below.</li>
                 <li><strong>Court orders</strong> and other removals the law requires.</li>
             </ul>
-            <p>A request to remove an accurate record, or a name from one, for any other reason will generally be declined. Forum posts are handled under the <Link href="/discussion/rules">forum rules</Link>.</p>
+            <p>We review safety and privacy concerns even when a record is accurate. A request to remove an accurate record, or a name from one, for any other reason will generally be declined. Forum posts are handled under the <Link href="/discussion/rules">forum rules</Link>.</p>
         </section>
         <section className={styles.rule} id="copyright">
             <h2>Copyright</h2>

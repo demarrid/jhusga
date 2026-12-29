@@ -67,10 +67,9 @@ npm run redact:sources -- --withdraw ID
 npm run redact:sources -- --explain ID       # rationale.html: every box and why
 ```
 
-Vercel's CDN keeps a served copy for a day (`Vercel-CDN-Cache-Control`), so
-repeat opens don't use origin transfer. After `--withdraw` or a re-upload,
-purge the CDN cache (project Settings → Caches, or `vercel cache purge`) if
-the old copy must stop being served before then.
+Both the original redirect and approved PDF routes use no-store. A withdrawal
+takes effect on the next request even from an old archive page. See
+[release review](release-review.md) for cache and rollback checks.
 
 For each document, `scripts/source-redact.ts`:
 

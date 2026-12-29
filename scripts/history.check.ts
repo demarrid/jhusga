@@ -309,6 +309,17 @@ assert.equal(headingSession(retrospective, "Not a session: the years do not foll
 assert.equal(headingSession(retrospective, "Campaign Videos"), null, "a capitals divider ends the session above it");
 assert.equal(headingSession(retrospective, "not in the document"), null);
 
+// The Consent Agenda bill is planned for February, whatever date a finding
+// repeats from its stale first-reading line.
+const consentAgenda = resolveFindingDate("2026-12-08", {
+    id: "7c32ef98-3681-42f7-b233-0f990d2a111b",
+    datedAt: noon("2026-12-08"),
+    driveCreatedTime: null,
+    sessionNumber: 114,
+}, "Consent Agenda Implementation Bill");
+assert.deepEqual(consentAgenda, { date: noon("2027-02-02"), precision: "day", until: null });
+assert.ok(isUpcoming(consentAgenda.date, new Date("2026-12-28T12:00:00Z")));
+
 // The 2019 training deck (config/history-dates.ts) is dated by its headings.
 const trainingDeck = {
     id: "ee61d497-da5d-46cb-b07f-3b78bdfd6c72",

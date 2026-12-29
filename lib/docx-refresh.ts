@@ -8,17 +8,31 @@
  * formatting-only upgrade, and citations can be moved onto it.
  */
 
+const inlineLink = /(?<!\\)\[((?:\\.|[^\]\\])*)\]\((?:[^()\s]|\([^()]*\))*\)/g;
+
+/** A URL in a link destination has no visible characters to highlight. */
+export function inLinkDestination(markdown: string, offset: number): boolean {
+    for (const link of markdown.matchAll(inlineLink)) {
+        if (link.index > offset) break;
+        if (offset >= link.index + link[1].length + 3 && offset < link.index + link[0].length - 1) return true;
+    }
+    return false;
+}
+
 /** The text with Markdown syntax and all whitespace removed, and where each kept character came from. */
 export function formattingFreeText(markdown: string): { text: string; map: number[] } {
     const removed = new Uint8Array(markdown.length);
     const drop = (start: number, end: number) => removed.fill(1, start, end);
     // A link keeps its label: "[" and "](url)" go.
-    for (const link of markdown.matchAll(/(?<!\\)\[((?:\\.|[^\]\\])*)\]\((?:[^()\s]|\([^()]*\))*\)/g)) {
+    for (const link of markdown.matchAll(inlineLink)) {
         drop(link.index!, link.index! + 1);
         drop(link.index! + 1 + link[1].length, link.index! + link[0].length);
     }
-    // A list inside a table cell starts its items after a <br>.
-    for (const marker of markdown.matchAll(/(?<=^|<br\s*\/?>)[ \t]*(?:#{1,6}[ \t]|\d+\.[ \t]|[-*+][ \t])/gim)) drop(marker.index!, marker.index! + marker[0].length);
+    // A list inside a table cell starts its items after a <br>. A numbered
+    // paragraph can itself be a heading. Only ignore letters at Word's nested
+    // indents, so a left-margin initial remains part of the text.
+    const marker = /(?<=^|<[bB][rR]\s*\/?>)(?:[ \t]*#{1,6}[ \t]|(?:[ \t]*(?:\d+\.|[-*+])[ \t]|(?: {3}){1,8}(?:[a-z]|[ivx]+)\. )(?:#{1,6}[ \t])?)/gm;
+    for (const match of markdown.matchAll(marker)) drop(match.index, match.index + match[0].length);
     for (const tag of markdown.matchAll(/<br\s*\/?>/gi)) drop(tag.index!, tag.index! + tag[0].length);
     for (const escape of markdown.matchAll(/\\(?=.)/g)) drop(escape.index!, escape.index! + 1);
     let text = "";

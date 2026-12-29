@@ -1,5 +1,5 @@
 """Whitespace-only AI formatting; exact non-whitespace equality protects wording."""
-import json,hashlib,re,urllib.request,concurrent.futures,time
+import os,json,hashlib,re,urllib.request,concurrent.futures,time
 from pathlib import Path
 BASE=Path(__file__).resolve().parents[1]/'.archive-local'
 settings={}
@@ -13,6 +13,9 @@ def run(r):
  path=out/(hashlib.sha256(r['key'].encode()).hexdigest()+'.json');original=r['content']
  if path.exists() and json.loads(path.read_text())['original']==original:return 'cached'
  if not original.strip():return 'empty'
+ digest=hashlib.sha256(json.dumps([r['key'],settings['AI_MODEL'],SYSTEM,original]).encode()).hexdigest()
+ approvals=os.environ.get('ARCHIVE_FORMAT_APPROVALS',settings.get('ARCHIVE_FORMAT_APPROVALS',''))
+ if digest not in approvals.replace(',',' ').split():return {'key':r['key'],'held':digest}
  try:
   # Bound output size without splitting words; each chunk preserves all original characters.
   chunks=[];remaining=original
@@ -49,3 +52,5 @@ if __name__=='__main__':
    results.append(result)
    (BASE/'format-progress.json').write_text(json.dumps({'processed':len(results),'total':len(records),'errors':[x for x in results if isinstance(x,dict)]}))
    print(len(results),str(result),flush=True)
+
+ if any(isinstance(result,dict) for result in results):raise SystemExit(1)

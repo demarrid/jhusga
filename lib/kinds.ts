@@ -77,6 +77,8 @@ const REVIEWED_DOCUMENT_KINDS: Record<string, DocumentKind> = {
     "1sK0Q2N8sjJ-WJNFAgwaZHAtxAPUzyB2x5b36m3XP7qM": "bill.funding",
     "1LGp96ElM0w4a4qpAgnNiHWndpq6fd1hv14_mgWkXjWs": "unknown",
     "12IpFP0qlLBDgPkzxJuXGSZA8KWyDSOnLdjnvuFTRzLk": "presentation",
+    // On the State of Programming: slides whose contents list is headed AGENDA.
+    "1uX_CF0xuhM7Wud2_lWrCPGPNcNkHtsfx": "presentation",
 };
 
 export function isDocumentKind(value: string): value is DocumentKind {

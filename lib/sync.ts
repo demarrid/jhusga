@@ -1,4 +1,5 @@
 import {manualArchiveIds} from "@/lib/manual-archive";
+import { releaseHold, requiresReview } from "@/lib/release-review";
 import { redactCapturedDocument, saveDocumentMedia } from "@/lib/document-media";
 import { isPersonalDocument, redactPersonalData } from "@/lib/archive-redaction";
 import { recordDocumentVersion } from "@/lib/document-version-history";
@@ -993,11 +994,13 @@ export async function refreshUnchangedFiles(
     const byFile = new Map(existing.map(row => [row.driveFileId, row]));
     const heartbeats: string[] = [];
     for (const file of candidates) {
+        if (requiresReview(file.name, "")) continue;
         const row = byFile.get(file.id);
         if (!row?.driveModifiedTime || row.driveModifiedTime.getTime() !== new Date(file.modifiedTime!).getTime()) continue;
         // An empty PDF OCR has not tried yet goes on to ingestFile to be read.
         if (row.contentHash === EMPTY_CONTENT_HASH && isPdfFile(file) && !pdfOcrSettled(file.id, file.modifiedTime ?? undefined)) continue;
         const metadata = driveMetadata(file, discoveredVia, row.kind);
+        if (row.source === "") metadata.source = "";
         const unchanged = Object.entries(metadata).every(([key, value]) => {
             if (key === "lastSyncedAt" || value === undefined) return true;
             const prior = row[key as keyof typeof row];
@@ -1045,12 +1048,14 @@ export async function ingestFile(
             driveModifiedTime: true,
             kind: true,
             content: file.id === PREFERRED_VOTING_RECORD_FILE,
+            source: true,
             reviewState: true,
             rejectedContentHash: true,
         },
     });
 
     const metadata = driveMetadata(file, discoveredVia, existing?.kind);
+    if (existing?.source === "") metadata.source = "";
     const { driveModifiedTime } = metadata;
 
     // Cheap path: Drive says the file has not been touched.
@@ -1069,7 +1074,7 @@ export async function ingestFile(
     // is read again once: lib/pdf-ocr.ts remembers each version it has tried.
     const unreadPdf = !!existing && existing.contentHash === EMPTY_CONTENT_HASH && isPdfFile(file)
         && !pdfOcrSettled(file.id, file.modifiedTime ?? undefined);
-    if (mtimeUnchanged && !options.force && !missingVotingTabs && !screeningHold && !unreadPdf) {
+    if (!requiresReview(file.name, "") && mtimeUnchanged && !options.force && !missingVotingTabs && !screeningHold && !unreadPdf) {
         await prisma.document.update({
             where: { id: existing.id },
             data: metadata,
@@ -1091,6 +1096,19 @@ export async function ingestFile(
     // A SharePoint file we cannot flatten is not stored as an empty row.
     if (content === null) return false;
 
+    const hold = releaseHold(file.id, file.name, content);
+    if (requiresReview(file.name, content)) {
+        // A formerly safe public URL follows edits even while we keep the old
+        // text. Suppress that redirect immediately and across later refreshes.
+        metadata.source = "";
+        if (existing?.source) await prisma.document.update({
+            where: { id: existing.id }, data: { source: "" }, select: { id: true },
+        });
+    }
+    if (hold) {
+        console.warn("Publication awaiting local review", hold);
+        return false;
+    }
     const contentHash = hashContent(content);
 
     // Drive bumps modifiedTime for changes that do not alter text, such as a

@@ -138,6 +138,9 @@ assert(!linksToSource(`https://drive.google.com/file/d/${other}/view`, [id]));
 const doc = {id: 'doc-1', driveFileId: id, source: `https://drive.google.com/file/d/${id}/view`, discoveredVia: 'archive',
     content: `Contractor\n**SSN:** [REDACTED: financial identifier]\n\n## Sources\n\n[Scan](https://drive.google.com/file/d/${id}/view)`};
 assert.deepEqual(sourceAccess({...doc, content: 'Plain minutes', redactedSourceStatus: null}), {mode: 'original', href: doc.source, protectedIds: []});
+for (const status of ['pending', 'withdrawn']) {
+    assert.equal(sourceAccess({...doc, content: 'Clean snapshot', redactedSourceStatus: status}).mode, 'withheld');
+}
 const withheld = sourceAccess({...doc, redactedSourceStatus: 'pending'});
 assert.equal(withheld.mode, 'withheld');
 assert.equal(withheld.href, null);

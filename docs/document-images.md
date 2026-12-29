@@ -1,5 +1,9 @@
 # Version-bound document images
 
+Both the page and the image route require a matching private approval for
+the exact version, image bytes, MIME type and alternative text. Unapproved
+assets are omitted. See [release review](release-review.md).
+
 Google Docs imports now capture embedded PNG, JPEG, GIF, and WebP images before
 stripping image markers and payloads from the text. The image bytes, dimensions,
 alt text, and original positions are stored in Postgres, not Git or a separate
@@ -25,6 +29,17 @@ Only embedded raster assets are captured: SVG and external image URLs are not
 fetched or served. Limits are 10 MB per image, 30 MB and 100 images per export,
 and 40 million pixels per image. Existing unsupported formats such as DOCX/PDF
 retain their current text-only ingestion behavior.
+
+## PDFs
+
+A PDF's pictures are never shown. The page prints "[Image attachment]" where
+each one was, from `config/pdf-image-markers.json`; the stored text is not
+changed. A document's markers are dropped when its text changes, and a new PDF
+has none until this is run (without `--write` it only reports):
+
+```
+node --env-file=.env --import tsx scripts/pdf-image-markers.ts [DOCUMENT_ID...] --pdfs .archive-local/pdf-media-review/pdfs --write
+```
 
 ## Deployment and existing documents
 

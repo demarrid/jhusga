@@ -7,6 +7,8 @@
  * in step with the framework.
  */
 
+import { publicText } from "@/lib/public-archive";
+import { redactPersonalData } from "@/lib/archive-redaction";
 import { effectiveDeadline } from "@/lib/work-deadline";
 
 export type AiProvider = "anthropic" | "openai" | "gemini";
@@ -275,6 +277,9 @@ export async function generateJson<T>(request: AiRequest): Promise<{
     value: T;
     model: string;
 }> {
+    // Keep source locations and personal identifiers out of derived archive
+    // requests, including old records cached before the current import filter.
+    request = { ...request, user: publicText(redactPersonalData(request.user)) };
     // Callers size maxTokens for the answer they expect. JSON has a floor
     // regardless, because the reasoning that precedes it is not theirs to size.
     let budget = Math.max(request.maxTokens ?? DEFAULT_MAX_TOKENS, MIN_JSON_TOKENS);

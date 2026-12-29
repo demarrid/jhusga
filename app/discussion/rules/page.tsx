@@ -9,11 +9,7 @@ import styles from "../discussion.module.css";
 
 export const metadata: Metadata = pageMetadata({
     title: "How the discussion works",
-    description:
-        "The rules of the SGA discussion forum: posts are anonymous unless an " +
-        "officeholder chooses otherwise, posting needs a university address that is " +
-        "hashed and dropped, submissions are screened for malice and flooding, " +
-        "posts are permanent, and every moderation action is logged in public.",
+    description: "What readers can see, how submissions are reviewed and how to report abuse privately.",
     path: "/discussion/rules",
 });
 
@@ -36,79 +32,35 @@ export default function Rules() {
           <div className={styles.content}>
             <div className={styles.rulesList}>
             <section className={styles.rule}>
-                <h2>Anonymous</h2>
-                <p>
-                    Only if a person holds office will their name be displayed. 
-                    Otherwise, nothing server-side is known about the poster.
-                </p>
+                <h2>Who can post</h2>
+                <p>Verify a university email address ({ALLOWED_EMAIL_DOMAINS.join(", ")}) to post.
+                    Sessions last {SESSION_HOURS} hours. Officeholders can choose to sign a post.
+                    Anonymous posts carry no author link. Email delivery, session data, network limits
+                    and provider logs still involve personal information. Read our{" "}
+                    <Link href="/privacy">privacy notice</Link> before posting.</p>
             </section>
-
             <section className={styles.rule}>
-                <h2>University addresses only</h2>
-                <p>
-                    Posting requires a valid address (
-                    {ALLOWED_EMAIL_DOMAINS.join(", ")}), which is sent a
-                    one-time code. The address is checked against a one-way hash
-                    and then dropped; what is stored is a session saying
-                    somebody with a university address signed in, with no record of which
-                    address did. Sessions last {SESSION_HOURS} hours and can be
-                    ended at any time from the{" "}
-                    <Link className={styles.inlineLink} href="/auth">
-                        sign-in page
-                    </Link>
-                    .
-                </p>
+                <h2>Criticism and safety</h2>
+                <p>Disagreement and criticism of decisions or officials are welcome.
+                    Do not threaten, target or harass others, retaliate, impersonate someone,
+                    disclose private information or share material you have no right to publish.
+                    Report abuse privately using the email link below. For imminent danger,
+                    contact local emergency services immediately.</p>
             </section>
-
             <section className={styles.rule}>
-                <h2>Screening</h2>
-                <p>
-                    Submissions are screened by an AI model, which is sent their text,
-                    for malice (harassment, doxxing, etc.) and automated flooding. Anger,
-                    rudeness, and contempt for the SGA are not on that list and
-                    are not screened for.
-                </p>
-                <p>
-                    A flagged post is held back rather than published, so spam
-                    does not land in front of everyone before anyone has looked
-                    at it. The hold is announced the moment it happens: the{" "}
-                    <Link className={styles.inlineLink} href="/discussion/moderation">
-                        moderation log
-                    </Link>{" "}
-                    names what is being held, on what grounds, and how long it
-                    has been waiting, and the text itself is readable there. A
-                    moderator then either publishes it or upholds the hold under
-                    their own name.
-                </p>
-                <p className={styles.muted}>
-                    If the screening cannot run at all, submissions go up
-                    unscreened.
-                </p>
+                <h2>Screening and review</h2>
+                <p>We check for private identifiers locally. Other submissions go to an AI provider for screening when available.
+                    Flagged submissions and incomplete checks wait privately for a moderator.
+                    Moderators can remove or restore material. Only moderators can read the withheld
+                    originals and private review notes on the site.</p>
+                <p>We retain posts and replies, including removed submissions, for review.
+                    The <Link href="/discussion/moderation">public log</Link> lists recent
+                    decisions by time and type. A moderator may approve a redacted copy for the log,
+                    showing the rule category and remaining text without the title or byline.
+                    AI can suggest passages to remove. If the remaining text would still put someone
+                    at risk, the entire submission stays private. Use the private report link to
+                    appeal a decision or request withdrawal of a copy.</p>
             </section>
-
-            <section className={styles.rule}>
-                <h2>Posts are permanent</h2>
-                <p>
-                    They may only be delisted by a moderator,
-                        relocating it to logs. 
-                </p>
-            </section>
-
-            <section className={styles.rule}>
-                <h2>Moderation happens in public</h2>
-                <p>
-                    Every moderation action is logged and visible: what was
-                    hidden, when, by whom, and on what grounds.
-                </p>
-                <p>
-                    Moderators act under their own names; the{" "}
-                    <Link className={styles.inlineLink} href="/discussion/moderation">
-                        log
-                    </Link>{" "}
-                    is public.
-                </p>
-            </section>
-
             </div>
             <Link className={styles.backLink} href="/discussion" prefetch={false}>← Back to the discussion</Link>
           </div>

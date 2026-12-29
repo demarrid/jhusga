@@ -91,7 +91,7 @@ export function sourceAccess(document: {
     if (document.redactedSourceStatus === "approved") {
         return { mode: "redacted", href: `/api/documents/${document.id}/source`, protectedIds: ids };
     }
-    if (document.discoveredVia !== "newsletter" && document.discoveredVia !== "gazette" && hasRedactions(document.content)) {
+    if (document.redactedSourceStatus !== null || (document.discoveredVia !== "newsletter" && document.discoveredVia !== "gazette" && hasRedactions(document.content))) {
         return { mode: "withheld", href: null, protectedIds: ids };
     }
     return { mode: "original", href: document.source, protectedIds: [] };

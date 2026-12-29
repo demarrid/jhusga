@@ -659,6 +659,38 @@
   }
 }
 
+.redactionEditor {
+  display: grid;
+  gap: 1rem;
+  min-width: 0;
+  margin: 1rem 0 0;
+  padding: 1rem;
+  border: 1px solid #aebdcb;
+  background: #fff;
+  color: #172b44;
+}
+
+.redactionEditor legend {
+  font-weight: 650;
+}
+
+.redactionEditor :is(p, label, .moderationActions) {
+  margin: 0;
+}
+
+.redactionEditor .submitButton {
+  justify-self: start;
+}
+
+.redactedText {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  padding: 0.85rem;
+  border-left: 3px solid #377ebc;
+  background: #eef5fa;
+  color: #172b44;
+}
+
 @media (max-width: 600px) {
   .pageHeader,
   .forumChapter {

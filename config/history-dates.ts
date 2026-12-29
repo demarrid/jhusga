@@ -56,6 +56,16 @@ export type ReviewedFindingDate = {
  */
 export const HISTORY_FINDING_DATES: ReviewedFindingDate[] = [
     {
+        // The Consent Agenda Implementation Bill is prospective (confirmed by
+        // the user, 2026-12-27); every line in it belongs to that reading.
+        documentId: "7c32ef98-3681-42f7-b233-0f990d2a111b",
+        quotePattern: /[\s\S]/,
+        date: "2027-02-02T12:00:00.000Z",
+        precision: "day",
+        note: "Dated to February 2, 2027, the date in the bill's number (SGA-B.114.02.02.27-X). The archived text still prints " +
+            "an earlier first-reading date, December 8, 2026.",
+    },
+    {
         // "SGA Meeting Agendas" is a scanned bundle with no date of its own.
         // The Fall Retreat trainings sit in the spring 2017 reform deck
         // ("Group A Reforms – March 14th", "committee changes for the 17/18

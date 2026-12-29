@@ -26,6 +26,10 @@ Vision outputs are cached by original image hash, model, title, orientation and 
 
 ## Workflow (WSL, project directory)
 
+Start with [release review](release-review.md). Each new transfer needs an
+exact request digest approved after local review. Historical permission
+does not automatically clear future images or text.
+
 ```sh
 python3 -m pip install --target .archive-local/python -r scripts/archive-ocr-requirements.txt
 node_modules/.bin/tsx scripts/archive-inventory.ts
@@ -45,7 +49,7 @@ node_modules/.bin/tsx scripts/archive-publish.ts --apply
 
 Publication waits for every page of a document to finish. Explicit numbered PDF parts are combined only when all parts are ready. Other similarly named files are not merged by guesswork. The same archive URLs are updated with revision snapshots; citations and search passages are refreshed. Existing non-archive site records are preserved. Original-image/source links are kept under Sources, separate from readable document prose. Historical dates/sessions are assigned only where directly supported; no adoption/current-law status is inferred.
 
-`publication-report.json` lists published/updated/unchanged records and source IDs. `publication-pending.json` accounts for pending tasks and media/container assets. `ALL-REVIEW.md` links documents with sensitivity or text/source issues. Flags are review leads, not privacy clearance, and do not automatically hide content. `source-checksum-audit.json` verifies local-to-Drive identity. `publish-backups/` and database revisions preserve prior text.
+`publication-report.json` lists published/updated/unchanged records and source IDs. `publication-pending.json` accounts for pending tasks and media/container assets. `ALL-REVIEW.md` links documents with sensitivity or text/source issues. Flagged records wait in the pending report until their publication digest is approved. A hold on an update leaves the previous edition in place. `source-checksum-audit.json` verifies local-to-Drive identity. `publish-backups/` and database revisions preserve prior text.
 
 Checks:
 
@@ -60,7 +64,13 @@ node_modules/.bin/tsc --noEmit
 
 Historical Documents (`154WPl9-3wRYzhjqep7eOEP6BUS9L30_1`) and the photograph collection are excluded from automated walks and linked imports. The original inventory IDs are recorded in `config/manual-archive-ids.json`; linked new files are checked through their parent folders. Manual imports require an explicit chat request. Trainer feedback remains excluded.
 
-Sync never follows links out of archive documents. When the owner asks in chat for an archive document's linked files, `scripts/archive-follow-links.ts <documentId|driveFileId>... [--from <file>] [--apply]` imports them the way sync imports any linked file: public Drive metadata only, manual-only folders refused, the same file types and redaction. They become `discoveredVia: link`, so later syncs keep them current. Links survive only in Word imports that `scripts/refresh-docx.ts` has re-converted; `archive-native.py` reads Word as plain paragraphs and drops every URL.
+Sync never follows links out of archive documents. When the owner asks in chat for an archive document's linked files, `scripts/archive-follow-links.ts <documentId|driveFileId>... [--from <file>] [--apply]` imports them the way sync imports any linked file: public Drive metadata only, manual-only folders refused, the same file types and redaction. They become `discoveredVia: link`, so later syncs keep them current.
+
+### Word layout
+
+`archive-native.py` keeps a plain XML transcription for comparison. For a single Word XML part, `archive-publish.ts` checks the local original against the cached SHA-256 and uses the same Markdown converter as Drive. It preserves nested lists, headings, emphasis, tables and links when the words match. Word files bypass whitespace reflow because indentation determines list depth. If verification fails, the XML transcription remains available and the quality report flags the layout for review.
+
+For a published record, preview with `node --import tsx scripts/refresh-docx.ts --local <driveFileId>` from the repository root. Omitting the ID selects all published archive DOCX records. Adding `--apply` saves a new version, moves the citations, marks the summary stale and reindexes search. The refresh skips changed wording and unmatched citations. The local option uses the configured database and reads the original from the native cache's recorded path without contacting Drive.
 
 Imported `discoveredVia: archive` documents expose only current corrected text, including requests carrying old version IDs. Internal revisions remain stored but are not offered by the viewer. Summaries remain source-cited; unreadable sources cannot receive invented summaries.
 

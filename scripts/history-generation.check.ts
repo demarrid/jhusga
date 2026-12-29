@@ -67,6 +67,7 @@ let events: Row[] = [];
 let citations: Row[] = [];
 let status: Row = { id: "topic", model: "" };
 let requests = 0;
+let lastPrompt = "";
 let writes = 0;
 let mode = "valid";
 let failCitation = false;
@@ -121,6 +122,7 @@ globalThis.fetch = async (_url, init) => {
     requests++;
     const body = JSON.parse(init?.body as string);
     const extraction = body.messages[0].content.includes("You read one document");
+    lastPrompt = body.messages[1].content;
     let response: unknown;
     if (extraction) {
         const corrected = body.messages[1].content.includes("failed validation");
@@ -163,9 +165,11 @@ async function main() {
     document.datedAt = new Date("2100-03-04T12:00:00Z");
     await generateHistoryTopic("sexual-violence");
     assert.equal(events[0]?.batchKey, "2099-2100:planned", "what is still ahead merges apart from its year");
+    assert.match(lastPrompt, /none of it has happened yet/, "and is worded as planned");
     document.datedAt = new Date("2020-03-04T12:00:00Z");
     await generateHistoryTopic("sexual-violence");
     assert.deepEqual(events.map((event) => event.batchKey), ["2019-2020"], "and rejoins it once the date has passed");
+    assert.doesNotMatch(lastPrompt, /none of it has happened yet/);
 
     const topic = historyTopic("sexual-violence")!;
     topic.terms.push("fixture-term");

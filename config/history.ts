@@ -452,11 +452,11 @@ export const REVIEWED_FINDINGS: ReviewedFinding[] = [
         documentId: "7c32ef98-3681-42f7-b233-0f990d2a111b",
         quotePattern: /Put proposed language|Consent Agenda/i,
         quote: "all Bills in a Consent Agenda be sent as uneditable, fixed files to the Presiding Officer of the Senate Meeting no less than forty-eight (48) hours before the Senate Meeting, but also that the Presiding Officer of a Senate Meeting notify all Legislative Members of the Bills in the Consent Agenda of a Senate Meeting no less than twenty-four (24) hours before the Senate Meeting",
-        summary: "The Consent Agenda Implementation bill would require fixed copies of bills at least 48 hours before the meeting and notice to legislators at least 24 hours in advance.",
+        summary: "The Consent Agenda Implementation bill, planned for first reading on February 2, 2027, would require fixed copies of bills at least 48 hours before the meeting and notice to legislators at least 24 hours in advance.",
         thread: "governing",
         kind: "legislation",
         weight: 2,
-        reason: "The revised bill spells out the procedure in its own text.",
+        reason: "The revised bill spells out the procedure in its own text; its number dates the planned reading to February 2, 2027.",
     },
     {
         documentId: "d1592e53-4638-49a0-8d4a-92a45f133653",

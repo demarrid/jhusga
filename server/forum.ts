@@ -1,5 +1,8 @@
 'use server'
 
+import { Prisma } from "@prisma/client";
+import { findSensitiveSpans } from "@/lib/archive-redaction";
+import { readSpans, REDACTION_CATEGORIES, redactedCopy, reviewBody, type Span } from "@/lib/forum-redaction";
 import { revalidatePath, revalidateTag, unstable_cache } from "next/cache";
 
 import { FORUM_CACHE_SECONDS, FORUM_CACHE_TAG } from "@/lib/archive-cache";
@@ -21,32 +24,11 @@ import {
     demoForumCategories,
     demoForumPost,
     demoForumPosts,
-    demoHeldQueue,
     demoModerationLog,
 } from "@/lib/demo-data";
 
-/**
- * Reading and writing the forum.
- *
- * Reads are open to anyone, signed in or not, including the moderation log.
- * Writes need a session, and no write anywhere in this file records who made
- * it unless the writer holds office and asked to be named.
- *
- * There is no way to unsay something. A post cannot be deleted by whoever
- * wrote it, only hidden by a moderator, and hiding is logged in public with a
- * reason. See the note in lib/login.ts for why self-deletion is the wrong
- * power to hand out on an anonymous forum.
- *
- * Two different things can withhold a submission, and the difference runs
- * through this whole file. Screening holds a post back before anybody has seen
- * it, which keeps spam out of the listing but rests on a model's guess, so a
- * held post is kept out of the listing entirely until a person has looked. A
- * moderator hiding something is a decision with a name attached, so it stays
- * listed and readable behind a click, for anyone who wants to argue with it.
- * Both write a row to ModerationAction the moment they happen: what is
- * withheld is the text, never the fact that something was withheld.
- */
-
+// Public reads return only visible submissions. Private review is authorized here,
+// since every exported action can be invoked independently of its page.
 export type ForumAuthor = {
     /** Null for an anonymous post, which is most of them. */
     name: string | null;
@@ -180,25 +162,10 @@ export async function getPosts(
     categorySlug?: string,
 ): Promise<ForumPostSummary[]> {
     if (demoModeEnabled()) return demoForumPosts(categorySlug);
-    const posts = await cachedPosts(categorySlug ?? "");
-    // The cache stores JSON, which turns Dates into strings.
-    return posts.map((post) => ({ ...post, createdAt: new Date(post.createdAt) }));
-}
-
-const cachedPosts = unstable_cache(
-    (categorySlug: string) => loadPosts(categorySlug || undefined),
-    ["forum-posts-v1"],
-    { tags: [FORUM_CACHE_TAG], revalidate: FORUM_CACHE_SECONDS },
-);
-
-async function loadPosts(categorySlug?: string): Promise<ForumPostSummary[]> {
+    // Do not retain titles or previews across a removal, even in a concurrent cache fill.
     const posts = await prisma.forumPost.findMany({
         where: {
-            // Held by screening and not yet looked at, so it is not put in
-            // front of readers at all. The hold is in the moderation log, and
-            // the post is reachable from there; what is withheld here is the
-            // attention, not the record.
-            NOT: { hiddenBy: "screen" },
+            hiddenAt: null,
             ...(categorySlug ? { category: { slug: categorySlug } } : {}),
         },
         orderBy: { createdAt: "desc" },
@@ -209,15 +176,12 @@ async function loadPosts(categorySlug?: string): Promise<ForumPostSummary[]> {
             body: true,
             createdAt: true,
             authorLabel: true,
-            hiddenAt: true,
-            hiddenReason: true,
-            hiddenBy: true,
             lockedAt: true,
             authorAffiliate: { select: { name: true } },
             category: { select: { slug: true, name: true } },
             // Held replies are not counted either; a thread should not
             // advertise three replies and then show one.
-            _count: { select: { replies: { where: { NOT: { hiddenBy: "screen" } } } } },
+            _count: { select: { replies: { where: { hiddenAt: null } } } },
         },
     });
 
@@ -229,13 +193,10 @@ async function loadPosts(categorySlug?: string): Promise<ForumPostSummary[]> {
         createdAt: post.createdAt,
         replyCount: post._count.replies,
         author: authorOf(post),
-        // A hidden post's text is not put in a listing. It stays readable on
-        // its own page behind a click, which is where the moderation note
-        // explaining the removal also is.
-        preview: post.hiddenAt ? "" : post.body.replace(/\s+/g, " ").slice(0, PREVIEW_CHARS),
-        hidden: post.hiddenAt !== null,
-        hiddenReason: post.hiddenReason,
-        hiddenBy: post.hiddenBy,
+        preview: post.body.replace(/\s+/g, " ").slice(0, PREVIEW_CHARS),
+        hidden: false,
+        hiddenReason: "",
+        hiddenBy: "",
         locked: post.lockedAt !== null,
     }));
 }
@@ -243,34 +204,24 @@ async function loadPosts(categorySlug?: string): Promise<ForumPostSummary[]> {
 export async function getPost(postId: string): Promise<ForumPostView | null> {
     if (demoModeEnabled()) return demoForumPost(postId);
     const post = await prisma.forumPost.findUnique({
-        where: { id: postId },
+        where: { id: postId, hiddenAt: null },
         select: {
             id: true,
             title: true,
             body: true,
             createdAt: true,
             authorLabel: true,
-            hiddenAt: true,
-            hiddenReason: true,
-            hiddenBy: true,
             lockedAt: true,
             authorAffiliate: { select: { name: true } },
             category: { select: { slug: true, name: true } },
             replies: {
-                // A reply held by screening is left out of the thread. Unlike
-                // the post it answers, it has no page of its own to be read
-                // on, so the log entry is the whole of its record until a
-                // moderator either publishes it or upholds the hold.
-                where: { NOT: { hiddenBy: "screen" } },
+                where: { hiddenAt: null },
                 orderBy: { createdAt: "asc" },
                 select: {
                     id: true,
                     body: true,
                     createdAt: true,
                     authorLabel: true,
-                    hiddenAt: true,
-                    hiddenReason: true,
-                    hiddenBy: true,
                     authorAffiliate: { select: { name: true } },
                 },
             },
@@ -284,9 +235,9 @@ export async function getPost(postId: string): Promise<ForumPostView | null> {
         body: reply.body,
         createdAt: reply.createdAt,
         author: authorOf(reply),
-        hidden: reply.hiddenAt !== null,
-        hiddenReason: reply.hiddenReason,
-        hiddenBy: reply.hiddenBy,
+        hidden: false,
+        hiddenReason: "",
+        hiddenBy: "",
     }));
 
     return {
@@ -299,77 +250,31 @@ export async function getPost(postId: string): Promise<ForumPostView | null> {
         replyCount: post.replies.length,
         author: authorOf(post),
         preview: "",
-        hidden: post.hiddenAt !== null,
-        hiddenReason: post.hiddenReason,
-        hiddenBy: post.hiddenBy,
+        hidden: false,
+        hiddenReason: "",
+        hiddenBy: "",
         locked: post.lockedAt !== null,
         replies,
     };
 }
 
-export type ModerationEntry = {
-    id: string;
-    targetType: string;
-    targetId: string;
-    action: string;
-    reason: string;
-    actorLabel: string;
-    createdAt: Date;
-    /** The title of the thread involved, so the log reads as something. */
-    context: string;
-};
+const moderatorActions = ["uphold", "hide", "restore", "lock", "unlock"];
+const outcomes = ["withhold", "redact", "withdraw", ...moderatorActions];
 
-/**
- * Every moderation action ever taken, by a person or by the screening.
- *
- * Open to everyone, signed in or not. A log only constrains a moderator if the
- * people they moderate can read it -- and it is the only place a screening
- * hold shows up at all, since a held post is kept out of the listing.
- */
-export async function getModerationLog(): Promise<ModerationEntry[]> {
-    if (demoModeEnabled()) return demoModerationLog();
-    const actions = await prisma.moderationAction.findMany({
+export async function getModerationLog() {
+    const actions = demoModeEnabled() ? demoModerationLog().map(row => ({ ...row, publicText: null, publicCategory: null })) : await prisma.moderationAction.findMany({
         orderBy: { createdAt: "desc" },
         take: 200,
+        select: { targetType: true, action: true, createdAt: true, publicText: true, publicCategory: true },
     });
-
-    const postIds = actions
-        .filter((action) => action.targetType === "post")
-        .map((action) => action.targetId);
-    const replyIds = actions
-        .filter((action) => action.targetType === "reply")
-        .map((action) => action.targetId);
-
-    const [posts, replies] = await Promise.all([
-        prisma.forumPost.findMany({
-            where: { id: { in: postIds } },
-            select: { id: true, title: true },
-        }),
-        prisma.forumReply.findMany({
-            where: { id: { in: replyIds } },
-            select: { id: true, post: { select: { title: true } } },
-        }),
-    ]);
-
-    const titles = new Map<string, string>();
-    for (const post of posts) titles.set(post.id, post.title);
-    for (const reply of replies) titles.set(reply.id, `reply to “${reply.post.title}”`);
-
-    return actions.map((action) => ({
-        id: action.id,
-        targetType: action.targetType,
-        targetId: action.targetId,
-        action: action.action,
-        reason: action.reason,
-        actorLabel: action.actorLabel,
-        createdAt: action.createdAt,
-        context: titles.get(action.targetId) ?? "a deleted item",
+    return actions.map(row => ({
+        targetType: row.targetType === "post" ? "thread" : "reply",
+        copy: row.action === "redact" && row.publicText && REDACTION_CATEGORIES.some(c => c === row.publicCategory)
+            ? { text: row.publicText, category: row.publicCategory } : null,
+        action: outcomes.includes(row.action) ? row.action : "review",
+        createdAt: row.createdAt,
     }));
 }
-
-// ---------------------------------------------------------------------------
-// Writing
-// ---------------------------------------------------------------------------
 
 function checkBody(body: string): string | null {
     const trimmed = body.trim();
@@ -390,7 +295,7 @@ export async function createPost(input: {
     if (demoModeEnabled()) return { ok: true, id: "demo-post-library", notice: "Demo mode: the post was not saved." };
     const viewer = await currentViewer();
     if (!viewer) {
-        return { ok: false, error: "Sign in with a Hopkins address to post." };
+        return { ok: false, error: "Sign in with a university address to post." };
     }
 
     const title = input.title.trim();
@@ -414,7 +319,7 @@ export async function createPost(input: {
 
     await ensureCategories();
 
-    const screen = await screenSubmission({ title, body: input.body });
+    const screen = await screenSubmission({ title, body: input.body.trim() });
 
     const slug = FORUM_CATEGORIES.some((entry) => entry.slug === input.categorySlug)
         ? input.categorySlug
@@ -424,7 +329,7 @@ export async function createPost(input: {
     if (!category) return { ok: false, error: "That category no longer exists." };
 
     const named = Boolean(input.postAsOfficer && viewer.affiliateId);
-    const held = screen.state === "flagged";
+    const held = screen.state !== "ok";
 
     const post = await prisma.forumPost.create({
         data: {
@@ -440,7 +345,7 @@ export async function createPost(input: {
         select: { id: true },
     });
 
-    if (held) await logHold("post", post.id, screen.reason);
+    if (held) await logHold("post", post.id, screen.reason, screen.suggestions);
 
     revalidateTag(FORUM_CACHE_TAG, { expire: 0 });
     revalidatePath("/discussion");
@@ -453,12 +358,11 @@ export async function createPost(input: {
     };
 }
 
-const HELD_NOTICE =
-    "Screening held this back, so it is not on the discussion yet. The hold is already in the moderation log, with the reason, and a moderator will either publish it or say why not — that decision is published too.";
+const HELD_NOTICE = "Your submission is private and awaiting moderator review.";
 
 /** The columns that put a submission on hold, or leave it published. */
 function heldFields(screen: { state: string; reason: string }) {
-    const held = screen.state === "flagged";
+    const held = screen.state !== "ok";
     return {
         hiddenAt: held ? new Date() : null,
         hiddenReason: held ? screen.reason : "",
@@ -478,12 +382,14 @@ async function logHold(
     targetType: "post" | "reply",
     targetId: string,
     reason: string,
+    reviewRanges?: Span[],
 ): Promise<void> {
     await prisma.moderationAction.create({
         data: {
             targetType,
             targetId,
             action: "withhold",
+            reviewRanges,
             reason: reason || "Flagged by screening without a stated reason",
             // Not a person, and it does not pretend to be one.
             actorLabel: "Automatic screening",
@@ -499,14 +405,14 @@ export async function createReply(input: {
     if (demoModeEnabled()) return { ok: true, id: "demo-reply-1", notice: "Demo mode: the reply was not saved." };
     const viewer = await currentViewer();
     if (!viewer) {
-        return { ok: false, error: "Sign in with a Hopkins address to reply." };
+        return { ok: false, error: "Sign in with a university address to reply." };
     }
 
     const bodyProblem = checkBody(input.body);
     if (bodyProblem) return { ok: false, error: bodyProblem };
 
     const post = await prisma.forumPost.findUnique({
-        where: { id: input.postId },
+        where: { id: input.postId, hiddenAt: null },
         select: { id: true, lockedAt: true },
     });
     if (!post) return { ok: false, error: "That thread no longer exists." };
@@ -522,9 +428,9 @@ export async function createReply(input: {
         }
     }
 
-    const screen = await screenSubmission({ body: input.body });
+    const screen = await screenSubmission({ body: input.body.trim() });
     const named = Boolean(input.postAsOfficer && viewer.affiliateId);
-    const held = screen.state === "flagged";
+    const held = screen.state !== "ok";
 
     const reply = await prisma.forumReply.create({
         data: {
@@ -539,7 +445,7 @@ export async function createReply(input: {
         select: { id: true },
     });
 
-    if (held) await logHold("reply", reply.id, screen.reason);
+    if (held) await logHold("reply", reply.id, screen.reason, screen.suggestions);
 
     // The listing counts replies.
     revalidateTag(FORUM_CACHE_TAG, { expire: 0 });
@@ -553,26 +459,88 @@ export async function createReply(input: {
 // Moderation
 // ---------------------------------------------------------------------------
 
+function requiredSpans(body: string): Span[] {
+    const spans = findSensitiveSpans(body, { personal: true }).map(({ start, end }) => ({ start, end }));
+    for (const match of body.matchAll(/https?:\/\/\S+|www\.\S+|\S*@\S+/gi)) {
+        spans.push({ start: match.index, end: match.index + match[0].length });
+    }
+    return spans;
+}
+
+type Target = { targetType: "post" | "reply"; targetId: string };
+
+async function clearCopy(tx: Prisma.TransactionClient, target: Target) {
+    const { targetType, targetId } = target;
+    return tx.moderationAction.updateMany({
+        where: { targetType, targetId, action: "redact", publicText: { not: null } },
+        data: { publicText: null, publicCategory: null, reviewRanges: Prisma.DbNull },
+    });
+}
+
+const changed = { ok: false, error: "The submission changed. Refresh and review it again." };
+
+export async function reviewCopy(input: Target & { version: string } & (
+    | { action: "redact"; category: string; ranges: Span[]; preview: string }
+    | { action: "withdraw" }
+)): Promise<WriteResult> {
+    const viewer = await currentViewer();
+    if (demoModeEnabled() || viewer?.role !== "moderator") {
+        return { ok: false, error: "Only a moderator can do that." };
+    }
+    const { targetType, targetId, action, version } = input;
+    if (!["post", "reply"].includes(targetType) || typeof targetId !== "string" ||
+        !["redact", "withdraw"].includes(action) || typeof version !== "string") return changed;
+
+    const result = await prisma.$transaction(async tx => {
+        const query = {
+            where: { id: targetId, hiddenAt: { not: null } },
+            select: { body: true, hiddenAt: true },
+        };
+        const original = targetType === "post"
+            ? await tx.forumPost.findUnique(query) : await tx.forumReply.findUnique(query);
+        if (!original?.hiddenAt || original.hiddenAt.toISOString() !== version) return changed;
+        if (action === "withdraw" && !await tx.moderationAction.findFirst({
+            where: { targetType, targetId, action: "redact", publicText: { not: null } },
+            select: { id: true },
+        })) return changed;
+        const body = reviewBody(original.body);
+        const copy = input.action === "redact"
+            ? redactedCopy(body, input.category, input.ranges, requiredSpans(body)) : null;
+        if (input.action === "redact" && (!copy || copy.text !== input.preview)) {
+            return { ok: false, error: "Check the redactions and review the exact preview again." };
+        }
+
+        // Claim this version before changing any public copy. The original stays hidden.
+        const update = {
+            where: { id: targetId, hiddenAt: original.hiddenAt, body: original.body },
+            data: { hiddenBy: "moderator", hiddenAt: new Date(Math.max(Date.now(), +original.hiddenAt + 1)) },
+        };
+        const claimed = targetType === "post"
+            ? await tx.forumPost.updateMany(update) : await tx.forumReply.updateMany(update);
+        if (!claimed.count) return changed;
+        await clearCopy(tx, input);
+        await tx.moderationAction.create({
+            data: {
+                targetType, targetId, action,
+                actorLabel: [viewer.affiliateName, viewer.officeLabel].filter(Boolean).join(", ") || "Site moderator",
+                publicCategory: copy?.category,
+                publicText: copy?.text,
+                reviewRanges: copy?.spans,
+            },
+        });
+        return { ok: true };
+    });
+    if (result.ok) revalidatePath("/discussion/moderation");
+    return result;
+}
+
 export type ModerationVerb = "hide" | "uphold" | "restore" | "lock" | "unlock";
 
-/**
- * A moderator's decision -- always with a reason, always logged.
- *
- * Nothing is deleted. Hidden material stays in the database and stays readable
- * behind a click, because a reader who cannot see what was removed cannot
- * judge whether removing it was right, and that judgement is the only check on
- * a forum with one moderator.
- *
- * "uphold" exists because a screening hold is provisional and something has to
- * end it. It converts the machine's guess into a person's decision: same text
- * withheld, but now under a name and a reason, and back in the listing where
- * it can be argued with. Without it a held post would sit out of sight
- * indefinitely, which is the outcome the log was meant to prevent.
- */
 export async function moderate(input: {
     targetType: "post" | "reply";
     targetId: string;
     action: ModerationVerb;
+    version?: string;
     reason: string;
 }): Promise<WriteResult> {
     const viewer = await currentViewer();
@@ -580,10 +548,13 @@ export async function moderate(input: {
         return { ok: false, error: "Only a moderator can do that." };
     }
 
-    const reason = input.reason.trim();
+    if (!["post", "reply"].includes(input.targetType) || typeof input.targetId !== "string" || !moderatorActions.includes(input.action)) {
+        return { ok: false, error: "Unknown moderation action." };
+    }
+    const reason = input.reason.trim().slice(0, 300);
     const needsReason = input.action === "hide" || input.action === "uphold" || input.action === "lock";
     if (needsReason && reason.length < 4) {
-        return { ok: false, error: "Say why. The reason is published with the action." };
+        return { ok: false, error: "Give a short private reason." };
     }
 
     // A moderator acts under their own name. This is the one place on the
@@ -601,43 +572,24 @@ export async function moderate(input: {
     const withhold = { hiddenAt: now, hiddenReason: reason, hiddenBy: "moderator" };
     const publish = { hiddenAt: null, hiddenReason: "", hiddenBy: "" };
 
-    if (input.targetType === "post") {
-        const data =
-            input.action === "hide" || input.action === "uphold"
-                ? withhold
-                : input.action === "restore"
-                    ? publish
-                    : input.action === "lock"
-                        ? { lockedAt: now }
-                        : { lockedAt: null };
+    const { targetId, targetType, action, version } = input;
+    const locking = action === "lock" || action === "unlock";
+    if (locking && targetType !== "post") return { ok: false, error: "Only a thread can be locked." };
+    const reviewing = action === "restore" || action === "uphold";
+    if (reviewing && (typeof version !== "string" || !Number.isFinite(Date.parse(version)))) return changed;
 
-        const updated = await prisma.forumPost
-            .update({ where: { id: input.targetId }, data })
-            .catch(() => null);
-        if (!updated) return { ok: false, error: "That thread no longer exists." };
-    } else {
-        if (input.action === "lock" || input.action === "unlock") {
-            return { ok: false, error: "Only a thread can be locked." };
-        }
-
-        const data =
-            input.action === "hide" || input.action === "uphold" ? withhold : publish;
-
-        const updated = await prisma.forumReply
-            .update({ where: { id: input.targetId }, data })
-            .catch(() => null);
-        if (!updated) return { ok: false, error: "That reply no longer exists." };
-    }
-
-    await prisma.moderationAction.create({
-        data: {
-            targetType: input.targetType,
-            targetId: input.targetId,
-            action: input.action,
-            reason,
-            actorLabel,
-        },
+    const done = await prisma.$transaction(async tx => {
+        const where = { id: targetId, hiddenAt: reviewing ? new Date(version!) : null };
+        const data = action === "restore" ? publish : withhold;
+        const updated = targetType === "post"
+            ? await tx.forumPost.updateMany({ where, data: locking ? { lockedAt: action === "lock" ? now : null } : data })
+            : await tx.forumReply.updateMany({ where, data });
+        if (!updated.count) return false;
+        if (!locking) await clearCopy(tx, input);
+        await tx.moderationAction.create({ data: { targetType, targetId, action, reason, actorLabel } });
+        return true;
     });
+    if (!done) return changed;
 
     // The whole subtree: a reply's id is not a route, so revalidating the
     // thread it belongs to would mean fetching its parent just to name a path.
@@ -647,43 +599,41 @@ export async function moderate(input: {
     return { ok: true, notice: "Done, and logged." };
 }
 
-/**
- * What screening is holding, oldest first, for a moderator to work through.
- *
- * Deliberately not restricted to moderators. Anyone can already see from the
- * log that these are being held; showing the queue only makes the backlog
- * countable, which is the number worth being embarrassed by.
- */
-export async function getHeldQueue(): Promise<
-    { id: string; targetType: "post" | "reply"; title: string; body: string; reason: string; createdAt: Date }[]
-> {
-    if (demoModeEnabled()) return demoHeldQueue();
+/** Removed submissions remain available to moderators for reversal. */
+export async function getHeldQueue() {
+    if (demoModeEnabled() || (await currentViewer())?.role !== "moderator") return [];
     const [posts, replies] = await Promise.all([
         prisma.forumPost.findMany({
-            where: { hiddenBy: "screen" },
+            where: { hiddenAt: { not: null } },
             orderBy: { createdAt: "asc" },
-            select: { id: true, title: true, body: true, hiddenReason: true, createdAt: true },
+            select: { id: true, title: true, body: true, hiddenAt: true, hiddenReason: true, screenReason: true, hiddenBy: true, createdAt: true },
         }),
         prisma.forumReply.findMany({
-            where: { hiddenBy: "screen" },
+            where: { hiddenAt: { not: null } },
             orderBy: { createdAt: "asc" },
             select: {
                 id: true,
                 body: true,
+                hiddenAt: true,
+                screenReason: true,
                 hiddenReason: true,
+                hiddenBy: true,
                 createdAt: true,
                 post: { select: { title: true } },
             },
         }),
     ]);
 
-    return [
+    const rows = [
         ...posts.map((post) => ({
             id: post.id,
             targetType: "post" as const,
             title: post.title,
             body: post.body,
+            version: post.hiddenAt!.toISOString(),
             reason: post.hiddenReason,
+            screenReason: post.screenReason,
+            hiddenBy: post.hiddenBy,
             createdAt: post.createdAt,
         })),
         ...replies.map((reply) => ({
@@ -691,10 +641,37 @@ export async function getHeldQueue(): Promise<
             targetType: "reply" as const,
             title: `Reply to “${reply.post.title}”`,
             body: reply.body,
+            version: reply.hiddenAt!.toISOString(),
             reason: reply.hiddenReason,
+            screenReason: reply.screenReason,
+            hiddenBy: reply.hiddenBy,
             createdAt: reply.createdAt,
         })),
     ].sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
+    if (!rows.length) return [];
+    const reviews = await prisma.moderationAction.findMany({
+        where: {
+            targetId: { in: rows.map(row => row.id) },
+            OR: [{ action: "withhold" }, { action: "redact", publicText: { not: null } }],
+        },
+        select: { targetId: true, targetType: true, action: true, reviewRanges: true, publicCategory: true, publicText: true },
+    });
+    const byAction = new Map(reviews.map(r => [r.targetType + ":" + r.targetId + ":" + r.action, r]));
+    return rows.map(row => {
+        const key = row.targetType + ":" + row.id + ":";
+        const active = byAction.get(key + "redact");
+        const { screenReason, ...item } = row;
+        const body = reviewBody(row.body);
+        return {
+            ...item, body, required: requiredSpans(body),
+            aiReason: row.reason === screenReason && Array.isArray(byAction.get(key + "withhold")?.reviewRanges),
+            suggestions: readSpans(body, byAction.get(key + "withhold")?.reviewRanges) ?? [],
+            active: active?.publicText && active.publicCategory ? {
+                text: active.publicText, category: active.publicCategory,
+                spans: readSpans(body, active.reviewRanges) ?? [],
+            } : null,
+        };
+    });
 }
 
 function describe(seconds: number): string {

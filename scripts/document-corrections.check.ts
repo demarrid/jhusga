@@ -27,6 +27,17 @@ assert.equal(documentDate(hsa)?.toISOString(), '2019-09-13T12:00:00.000Z');
 assert.equal(classifyDocument({ ...hsa, name: hsa.title, displayTitle: canonicalTitle(hsa)! }), 'minutes.executive');
 assert.equal(classifyDocument({...bill, driveFileId: 'blank-template', name: bill.title}), 'template');
 assert.equal(presentBill(renderDocument('Senate\nStudent Government Association\nAn SGA Funding Bill\nUnfinished template', [])).header.length, 0);
+// Slides whose contents list is headed AGENDA are not the committee's agenda.
+const deck = { id: 'deck', driveFileId: '1uX_CF0xuhM7Wud2_lWrCPGPNcNkHtsfx', title: 'On the State of Programming.pdf', mimeType: 'application/pdf',
+    content: 'On the State of\nProgramming\nSGA Internal Affairs\n11/15/2026\nGrace Guan, Chair of Programming\n\nAGENDA\nSome Context on Class Programming',
+    folderPath: '05_Committees/Internal Affairs/Attachments, Presentations, Reference, etc.', sessionNumber: 114 };
+assert.equal(classifyDocument({ ...deck, name: deck.title }), 'presentation');
+assert.equal(canonicalTitle({ ...deck, kind: 'presentation' }), 'On the State of Programming');
+assert.equal(documentDate(deck)?.toISOString(), '2026-11-15T12:00:00.000Z');
+// The Consent Agenda bill is dated by its number, not its stale printed line.
+const consent = { driveFileId: '1S-T07wZePJKUW-b4OfoFP3001yK8wDy1LFm2X1S7YIo', title: 'Bill - Consent Agenda Implementation',
+    content: '***SGA-B.114.02.02.27-X***\n\nPresented for First Reading this **8th** day of **December** in the year **2026**', sessionNumber: 114 };
+assert.equal(documentDate(consent)?.toISOString(), '2027-02-02T12:00:00.000Z');
 console.log('Reviewed document correction checks passed.');
 
 const duplicate = {...minutes, driveFileId: '1ZnG1_4EuxXb0-_CowTbrfaOUJ4wBjCxQv3nJsVZhJFs',

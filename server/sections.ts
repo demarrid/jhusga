@@ -1,5 +1,6 @@
 'use server'
 
+import { publicArchiveData } from "@/lib/public-archive";
 import { unlistedIds } from "@/lib/document-listing";
 import { prisma } from "@/lib/prisma";
 import { type SectionStatus } from "@/lib/sections";
@@ -71,7 +72,7 @@ export async function getSection(key: string): Promise<Section | null> {
     const hidden = new Set(unlistedIds());
     if (section.citations.some(c => hidden.has(c.annotation.document.id))) return null;
 
-    return {
+    return publicArchiveData({
         key: section.key,
         content: section.content,
         status: normaliseStatus(section.status),
@@ -85,7 +86,7 @@ export async function getSection(key: string): Promise<Section | null> {
             href: `${documentPath(citation.annotation.document)}?version=latest#annotation-${citation.annotationId}`,
             orphaned: citation.annotation.orphanedAt !== null,
         })),
-    };
+    });
 }
 
 /** Batch variant, so a page with several slots issues one query. */

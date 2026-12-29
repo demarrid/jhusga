@@ -10,7 +10,8 @@ type Chain={title:string;dateLabel:string;start:number;end:number;reportSource:s
 type Scan={rotation?:number;id:string;status:string;modifiedTime:string|null;content:string;pages:{text:string}[];flags:string[];quality:string[]};
 const base='.archive-local/';
 async function main(){
- const apply=process.argv.includes('--apply');
+ if(process.argv.includes('--apply'))throw Error('Legacy OCR preview only. Use archive-publish.ts for reviewed publication.');
+ const apply=false;
  const chains:Chain[]=JSON.parse(await readFile(base+'chains-plan.json','utf8'));
  if(chains.length!==20)throw Error('This review batch must contain exactly 20 documents');
  const prepared=[];

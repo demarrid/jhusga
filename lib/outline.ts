@@ -1,4 +1,5 @@
 import { presentationSections } from "@/lib/presentation-sections";
+import { nominationSlides } from "@/lib/nomination-slides";
 /**
  * The sections a reader can jump to in a document.
  *
@@ -617,7 +618,7 @@ function truncate(sections: DocumentSection[], depth: number): DocumentSection[]
 }
 
 export function indexSections(content: string): Index {
-    const slides = presentationSections(content);
+    const slides = nominationSlides(content)?.headings ?? presentationSections(content);
     if (slides.length) return {
         sections: slides.map((heading, index) => ({
             id: `section-${heading.start}`,

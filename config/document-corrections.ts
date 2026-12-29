@@ -65,6 +65,19 @@ export const DOCUMENT_CORRECTIONS: Record<string, { displayTitle: string; datedO
     "1FnFbaEe2xZcfdVdJt3jpiHQkoJu__NBy": {
         displayTitle: "Equitable Access to AI Tools",
     },
+    // A slide deck Grace Guan presented to Internal Affairs on 11/15/2026. The
+    // AGENDA on its second slide is the deck's own contents list, but with the
+    // committee's folder it had the deck titled as that meeting's agenda.
+    "1uX_CF0xuhM7Wud2_lWrCPGPNcNkHtsfx": {
+        displayTitle: "On the State of Programming",
+    },
+    // Confirmed by the user on 2026-12-27: the bill is prospective, for
+    // February. Its number, SGA-B.114.02.02.27-X, gives the day; the "Presented
+    // for First Reading" line still carries the earlier December 8, 2026 date.
+    "1S-T07wZePJKUW-b4OfoFP3001yK8wDy1LFm2X1S7YIo": {
+        displayTitle: "Bill - Consent Agenda Implementation",
+        datedOn: "2027-02-02",
+    },
 };
 
 export function hasUnverifiedMeetingDate(driveFileId?: string): boolean {

@@ -1,0 +1,80 @@
+.meetingReader{
+  display:block; color:#142a43; font:16px/1.5 system-ui,sans-serif; text-align:left; min-width:0;
+  & *{box-sizing:border-box}
+  & [hidden]{display:none!important}
+  & .mrBar{position:sticky;top:0;background:#fafbf9fa;z-index:8;padding:12px 0 8px;border-bottom:1px solid #ccd9e3}
+  & .mrLine,& .mrInfo,& .mrWelcome,& article{width:min(860px,94%);margin:auto}
+  & .mrLine,& .mrInfo,& nav,& .mrActions{display:flex;align-items:center;gap:4px;flex-wrap:wrap}
+  & .mrInfo{margin-top:6px;min-height:22px;font-size:13px;color:#53687d}
+  & .mrStatus,& .mrActions{margin-left:auto}
+  & .mrError{color:#942d25}
+  & .mrWelcome{background:#f2f6fa;border:1px solid #d4e1ed;border-radius:16px;padding:clamp(18px,5vw,52px)}
+  & .mrWelcome h2{margin:0}
+  & .mrWelcome p{font:16px/1.6 system-ui;margin:12px 0 24px}
+  & button,& summary{font:600 14px/1.4 system-ui,sans-serif;color:#124b80;background:none;border:0;cursor:pointer;border-radius:7px;padding:8px 10px}
+  & button:hover,& summary:hover{background:#e2ecf7}
+  & button[aria-pressed=true],& .mrPrimary{background:#002d72;color:#fff}
+  & .mrInfo button{padding:2px 6px;font-size:13px}
+  & article{padding-bottom:64px;max-width:780px}
+  & h2,& h3{margin:28px 0 8px;font:600 20px/1.35 system-ui;color:#002d72}
+  & section{padding:17px 0;border-bottom:1px solid #dce4eb}
+  & .mrHeading{padding:0;border:none}
+  & p{margin:6px 0;white-space:pre-wrap;overflow-wrap:anywhere;font:19px/1.6 Georgia,serif}
+  & time{margin-left:14px;font:14px system-ui;color:#516c85}
+  & .mrField{white-space:pre-wrap;overflow-wrap:anywhere}
+  &.mrEditing .mrField{background:#fff7d9;border-radius:3px;outline:1px dashed #b8a46b;cursor:text;min-width:25px;min-height:1em}
+  &.mrEditing .mrField:empty:before{content:"Type here";color:#71643b}
+  &.mrEditing .mrField:focus{background:#fff;outline:2px solid #1c63a3}
+  & details{margin:6px 0 0}
+  & summary{display:inline-block;background:#eaf1fa;padding:3px 8px;font-size:12px;font-weight:550}
+  & summary:before{content:"+ ";font-weight:bold}
+  & details[open]>summary:before{content:"− "}
+  & .mrJump{background:#edf3f8;border-left:3px solid #557fa0;display:block;width:100%;text-align:left;margin:6px 0;padding:14px}
+  & .mrJump span{float:right;font-size:12px}
+  & .mrJump p{font:400 15px/1.55 system-ui;color:#223a4e;max-height:12em;overflow:auto}
+  & [data-row]{scroll-margin-top:165px;overflow-wrap:anywhere}
+  & .mrTarget{background:#eaf4ff;box-shadow:0 0 0 5px #eaf4ff;outline:2px solid #90bfe4}
+  & .minutes{font:17px/1.55 Georgia,serif;overflow-wrap:anywhere}
+  & .letterhead{margin:32px 0;color:#002d72;font:600 22px/1.35 system-ui;letter-spacing:-.02em}
+  & .letterhead div:first-child{font-size:17px;font-weight:550}
+  & .letterhead div:nth-last-child(3),& .letterhead div:last-child{font-size:29px;margin-top:22px}
+  & .letterhead div:nth-last-child(2){margin-top:9px}
+  & .minutes h2{padding-bottom:11px;border-bottom:1px solid #b6c6dc}
+  & .minutes ol{list-style:decimal;padding-left:1.55em;margin:.65em 0}
+  & .minutes li{padding-left:.2em;margin:.45em 0}
+  & .minutes ol ol{list-style-type:lower-alpha;margin:.3em 0}
+  & .minutes ol ol ol{list-style-type:lower-roman}
+  & .minutes ol ol ol ol{list-style-type:decimal}
+  & .minutes li::marker{color:#33557b}
+  & .minutes details:not([open]){display:inline-block;margin:0 0 0 8px}
+  @media(max-width:720px){
+    & .mrActions{margin-left:0}
+    & .mrLine{justify-content:space-between}
+    & .mrActions button{font-size:12px;padding:6px}
+    & .minutes ol{padding-left:1.3em}
+    & .minutes{font-size:16px}
+    & .letterhead,& .minutes h2{font-size:18px}
+    & .mrInfo{font-size:12px}
+  }
+  @media print{
+    & .mrBar,& details,& .minutes details:not([open]){display:none!important}
+    & article{width:100%;padding:0}
+    & p,& .minutes{font-size:11pt}
+    & h2,& h3,& .letterhead{break-after:avoid}
+    & .mrTarget,&.mrEditing .mrField{outline:none;box-shadow:none;background:none}
+  }
+}
+
+.meetingPage{max-width:1020px;margin:32px auto 80px;padding:0 4vw}
+.meetingPage>a{color:#164e7e;font-weight:600}
+.meetingPage h1{font:600 32px/1.25 var(--font-work-sans),sans-serif;color:#002d72;margin:18px 0}
+.meetingDisclosure{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:0 0 19px;color:#425b74;font:14px/1.45 system-ui}
+.meetingWorkspace .meetingReader{background:#fff;border-radius:12px;box-shadow:0 2px 12px #1234560c}
+.meetingWorkspace .meetingReader .mrBar{background:#fff;border-radius:12px 12px 0 0}
+.meetingWorkspace .meetingReader summary{background:#dfebf9;color:#083c76}
+.meetingWorkspace .meetingReader .mrWelcome h2{margin:0}
+@media print {
+  body:has(.meetingWorkspace) *:not(:has(.meetingWorkspace),.meetingWorkspace,.meetingWorkspace *){display:none!important}
+  .meetingDisclosure{display:none}
+  .meetingPage,.meetingWorkspace{margin:0;max-width:none;padding:0}
+}

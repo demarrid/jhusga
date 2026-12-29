@@ -1,3 +1,4 @@
+import { publicArchiveData } from "@/lib/public-archive";
 import { unlistedIds } from "@/lib/document-listing";
 import { reconcileMeetingDates, passageDateFitsDocument } from "@/lib/meeting-dates";
 import { hasUnverifiedMeetingDate, HOMEPAGE_MINUTES_SUBSTITUTE } from "@/config/document-corrections";
@@ -71,7 +72,7 @@ export async function getRecentActivity(now?: Date): Promise<ActivityLane[]> {
     // unstable_cache reads. Clone before enriching the cached base cards.
     const lanes = structuredClone(result);
     await attachPositions(lanes);
-    return lanes;
+    return publicArchiveData(lanes);
 }
 
 /**

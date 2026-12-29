@@ -1170,11 +1170,7 @@ model ForumReply {
     @@index([screenState])
 }
 
-// Every moderation action ever taken, in public and without exception.
-//
-// Append-only by convention and by the absence of any code that deletes from
-// it. This is the whole basis on which a single moderator is acceptable: the
-// power is unchecked, so its use has to be visible.
+// Decisions remain in the log. A moderator can withdraw the public copy.
 model ModerationAction {
     id String @id @default(uuid())
 
@@ -1182,9 +1178,15 @@ model ModerationAction {
     targetType String
     targetId   String
 
-    // "hide" | "restore" | "lock" | "unlock"
+    // "withhold" | "hide" | "uphold" | "restore" | "lock" | "unlock" | "redact" | "withdraw"
     action String
     reason String @default("")
+
+    // Only active redactions have public text. Offsets are private, including
+    // optional AI suggestions on automatic holds.
+    publicText     String?
+    publicCategory String?
+    reviewRanges   Json?
 
     // The moderator, named. Moderation is the one thing here that is never
     // anonymous.

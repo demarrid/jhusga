@@ -908,7 +908,8 @@
   scroll-margin-top: 7rem;
 }
 
-.annotation:target {
+.annotation:target,
+.sectionAnchor[id^="annotation-"]:target + .annotation {
   background: #b9daf6;
   outline: 2px solid #68ace5;
 }
@@ -1289,6 +1290,23 @@
     display: block;
     max-width: 100%;
     height: auto;
+}
+
+/* Where a PDF has a picture the archive does not show (lib/pdf-image-markers.ts). */
+.imageMarker,
+.imageMarkerLine {
+    font-style: italic;
+    font-weight: 400;
+    opacity: 0.7;
+}
+
+.imageMarker {
+    margin-inline: 0.25em;
+}
+
+.imageMarkerLine {
+    display: block;
+    text-align: center;
 }
 
 /* Text the author set in small caps in the Doc (lib/small-caps.ts). Neither

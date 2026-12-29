@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 
+import { CORRECTIONS_MAILTO } from "@/lib/site-contact";
 import styles from "./discussion.module.css";
 
 /**
@@ -17,6 +18,11 @@ import styles from "./discussion.module.css";
 export default function DiscussionLayout({ children }: { children: ReactNode }) {
     return (
         <div className={styles.discussionRoot}>
+            <aside className={styles.disclaimer}>
+                <a className={styles.inlineLink} href={CORRECTIONS_MAILTO + "?subject=Urgent%20forum%20review"}>
+                    Report abuse or request urgent removal privately
+                </a>{" "}· Email the link and a short description. Omit sensitive details.
+            </aside>
             {children}
             <footer className={styles.disclaimer} role="contentinfo">
                 <p>

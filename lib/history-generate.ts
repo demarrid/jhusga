@@ -776,6 +776,16 @@ async function constitutionTitles(findings: PlacedFinding[]): Promise<string> {
         `${titles.join(", ")}. A shortened title in the records ("Treasurer", "SGA Treasurer", "VP") means the full one here.`;
 }
 
+/**
+ * Sent with a batch of what is still ahead. A bill prints "Presented for First
+ * Reading this 26th day of January" long before that day, and extraction, read
+ * from the bill alone, reports it as done.
+ */
+const PLANNED_CONTEXT = "\n\nEvery finding above is dated in the future: none of it has happened yet, even where a summary " +
+    "says it was presented, read, or considered. Write each event as planned, in the title and prose alike, naming the planned " +
+    "date: \"Example bill first reading planned\"; \"The bill is planned for first reading on March 2, 2027. It would require ...\". " +
+    "Never write that the Senate considered, read, or was presented with it.";
+
 async function mergeChunk(
     topic: HistoryTopicDefinition,
     findings: PlacedFinding[],
@@ -1270,7 +1280,7 @@ export async function generateHistoryTopic(slug: string, options: HistoryRunOpti
         for (let index = 0; index < count; index += 1) {
             const chunk = findings.slice(index * MERGE_CHUNK, (index + 1) * MERGE_CHUNK);
             const key = chunkKey(year, index, count);
-            const context = topic.peopleRule ? await officeContext(chunk) : "";
+            const context = (topic.peopleRule ? await officeContext(chunk) : "") + (year.endsWith(":planned") ? PLANNED_CONTEXT : "");
             const hash = batchHash(mergeHash, chunk, records, context);
             liveKeys.add(key);
 

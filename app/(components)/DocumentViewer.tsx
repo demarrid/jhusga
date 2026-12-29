@@ -25,7 +25,7 @@ import { billTitlePage, presentBill, ruledSignatureCards, type BillHeaderImage, 
 export default function DocumentViewer({ blocks, passed = false }: { blocks: Block[]; passed?: boolean }) {
     const bill = presentBill(blocks);
     blocks = bill.blocks;
-    const seals: BillHeaderImage[] = passed ? bill.images : [];
+    const seals: BillHeaderImage[] = passed ? bill.images.filter(image => !image.marker) : [];
     // Some title pages export each centered line as a separate paragraph.
     // Group only the opening institutional title; preserve each run and ID.
     const title: Extract<Block, { kind: "paragraph" }>[] = [];
@@ -492,6 +492,7 @@ function renderRuns(runs: InlineRun[], gaps = true, reflow = gaps): ReactNode {
 const WIDE_INLINE_IMAGE = 700;
 
 function Run({ run, gaps }: { run: InlineRun; gaps: boolean }) {
+    if (run.image?.marker) return <span className={run.image.inline ? styles.imageMarker : styles.imageMarkerLine}>{run.image.alt}</span>;
     if (run.image) return (
         // Version-bound images retain their dimensions and scale to the reading pane.
         // eslint-disable-next-line @next/next/no-img-element

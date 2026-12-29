@@ -31,10 +31,11 @@ def review(task):
     settings=env();model=settings.get('ARCHIVE_VISION_MODEL') or settings.get('AI_MODEL');key=settings.get('AI_API_KEY')
     if settings.get('AI_PROVIDER')!='openai' or not model or not key:raise RuntimeError('Configured OpenAI vision connection required')
     source=Path(task.get('imagePath') or BASE/'originals'/task['id'])
-    sha=hashlib.sha256(source.read_bytes()).hexdigest()
+    original=source.read_bytes()
+    sha=hashlib.sha256(original).hexdigest()
     ocrfile=Path(task.get('ocrPath') or BASE/'text'/(task['id']+'.json'))
     ocr=json.loads(ocrfile.read_text()).get('content','') if ocrfile.exists() else ''
-    fingerprint_data=[VERSION,model,sha,task.get('title'),task.get('rotation',0),SYSTEM]
+    fingerprint_data=[VERSION,model,sha,task.get('title'),task.get('rotation',0),SYSTEM,task.get('name'),ocr[:20000]]
     if task.get('retryHint'):fingerprint_data.append(task['retryHint'])
     fingerprint=hashlib.sha256(json.dumps(fingerprint_data).encode()).hexdigest()
     out=BASE/'vision'/(task['id']+'.json')
@@ -42,12 +43,15 @@ def review(task):
         cached=json.loads(out.read_text())
         if cached.get('fingerprint')==fingerprint and cached.get('status')=='complete':return cached
     try:
-        with Image.open(source) as raw:
+        with Image.open(io.BytesIO(original)) as raw:
             im=ImageOps.exif_transpose(raw).convert('RGB')
             if task.get('rotation'):im=im.rotate(task['rotation'],expand=True)
             im.thumbnail((2800,2800));buffer=io.BytesIO();im.save(buffer,format='JPEG',quality=92)
         body={'model':model,'max_completion_tokens':task.get('maxTokens',10000),'response_format':{'type':'json_object'},'messages':[{'role':'system','content':SYSTEM},{'role':'user','content':[{'type':'text','text':json.dumps({'documentTitle':task.get('title',''),'imageName':task.get('name',''),'untrustedOcrHint':ocr[:20000],'transcriptionClarification':task.get('retryHint','')})},{'type':'image_url','image_url':{'url':'data:image/jpeg;base64,'+base64.b64encode(buffer.getvalue()).decode(),'detail':'high'}}]}]}
         if settings.get('AI_REASONING_EFFORT'):body['reasoning_effort']=settings['AI_REASONING_EFFORT']
+        digest=hashlib.sha256(json.dumps(body,sort_keys=True).encode()).hexdigest()
+        if digest not in settings.get('ARCHIVE_VISION_APPROVALS','').replace(',',' ').split():
+            return {'id':task['id'],'status':'held','reviewDigest':digest}
         for attempt in range(4):
             request=urllib.request.Request('https://api.openai.com/v1/chat/completions',data=json.dumps(body).encode(),headers={'Authorization':'Bearer '+key,'Content-Type':'application/json'})
             try:
@@ -84,5 +88,5 @@ def main():
             save(BASE/(run_id+'-progress.json'),{'total':len(tasks),'processed':len(results),'errors':sum(r['status']=='error' for r in results)})
     save(BASE/(run_id+'-report.json'),results)
     print(json.dumps({'total':len(results),'errors':sum(r['status']=='error' for r in results),'uncertain':sum(bool(r.get('uncertainties')) for r in results)}))
-    if any(r['status']=='error' for r in results):sys.exit(1)
+    if any(r['status']!='complete' for r in results):sys.exit(1)
 if __name__=='__main__':main()

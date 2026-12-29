@@ -9,9 +9,13 @@
  * passes a hand-built stored ZIP and opens no Drive export at all.
  */
 import { deflateRawSync } from "node:zlib";
+import { createHash } from "node:crypto";
+import { throws } from "node:assert/strict";
+import { archiveWordMarkdown } from "./archive-word";
+import { renderDocument, type Block } from "../lib/render";
 import { csvCellRanges, formatDelimited, parseCsvLine } from "../lib/csv";
 import { docxToMarkdown, docxToText, xlsxSheets, xlsxToText } from "../lib/office";
-import { relocateQuote, sameLetters, sameWords, splitSources } from "../lib/docx-refresh";
+import { inLinkDestination, relocateQuote, sameLetters, sameWords, splitSources } from "../lib/docx-refresh";
 
 let failures = 0;
 function check(label: string, condition: boolean, detail?: unknown) {
@@ -310,6 +314,50 @@ check("Word list nesting survives", markdown.includes("   - First item"), markdo
 check("Word hyperlinks survive", markdown.includes("[Source](https://example.org/source?a=1&b=2)"), markdown);
 check("Word table cells survive", markdown.includes("| Name | Role |\n| --- | --- |"), markdown);
 
+// The 11/30/18 outline repeats 1, a, i across six levels. Its plain XML
+// transcription has all the words but none of the markers.
+const outlineRows: [number, string, string][] = [
+    [0, "Discussion", "1."], [1, "Background", "a."], [2, "First", "i."], [2, "Second", "ii."],
+    [1, "Next steps", "b."], [2, "Group discussion", "i."], [3, "Presentation", "4."],
+    [4, "Winter retreat", "a."], [5, "Agreements", "i."], [5, "Procedure", "ii."],
+    [6, "Follow up", "-"], [0, "Questions", "2."], [1, "Schedule", "a."],
+];
+const formats = ["decimal", "lowerLetter", "lowerRoman", "decimal", "lowerLetter", "lowerRoman", "bullet"];
+const outlineFile = encodeZip({
+    "word/document.xml": "<w:document><w:body>" + outlineRows.map(([level, name]) =>
+        `<w:p><w:pPr><w:numPr><w:ilvl w:val="${level}"/><w:numId w:val="7"/></w:numPr></w:pPr>` +
+        `<w:r>${level ? "" : "<w:rPr><w:b/></w:rPr>"}<w:t>${name}</w:t></w:r></w:p>`).join("") + "</w:body></w:document>",
+    "word/numbering.xml": '<w:numbering><w:abstractNum w:abstractNumId="1">' + formats.map((format, index) =>
+        `<w:lvl w:ilvl="${index}"><w:numFmt w:val="${format}"/></w:lvl>`).join("") +
+        '</w:abstractNum><w:num w:numId="7"><w:abstractNumId w:val="1"/>' +
+        '<w:lvlOverride w:ilvl="3"><w:startOverride w:val="4"/></w:lvlOverride></w:num></w:numbering>',
+});
+const digest = createHash("sha256").update(outlineFile).digest("hex");
+const transcript = outlineRows.map(([, name]) => name).join("\n\n");
+const restored = archiveWordMarkdown(outlineFile, digest, transcript);
+check("archive import restores emphasis, nested numbering, restarts and bullets", restored === outlineRows
+    .map(([depth, name, label]) => "   ".repeat(depth) + label + " " + (depth ? name : "**" + name + "**")).join("\n\n"), restored);
+const agenda = renderDocument(restored, [])[0];
+let nested: Block | undefined = agenda;
+const levels: string[] = [];
+while (nested?.kind === "list") {
+    levels.push(nested.numbering ?? (nested.ordered ? "number" : "bullet"));
+    nested = nested.items[nested === agenda ? 0 : nested.items.length - 1].blocks.find(block => block.kind === "list");
+}
+check("the viewer keeps every Word list level under its parent",
+    agenda.kind === "list" && agenda.items.length === 2 && levels.join("/") === "number/letter/roman/number/letter/roman/bullet", levels);
+check("a multi-level citation relocates across letter and Roman markers",
+    relocateQuote(restored, "Second\n\nNext steps\n\nGroup discussion")?.quote === "Second\n\n   b. Next steps\n\n      i. Group discussion");
+throws(() => archiveWordMarkdown(outlineFile, "wrong", transcript), /changed since extraction/);
+throws(() => archiveWordMarkdown(outlineFile, digest, transcript + " missing"), /transcription differs/);
+check("a left-margin initial remains part of the text", !sameWords("a. Name", "Name"));
+const numberedHeading = "1. Topic\n\n   a. ## Schedule";
+const parent = renderDocument(numberedHeading, [])[0];
+const child = parent.kind === "list" && parent.items[0].blocks[0];
+check("a lettered heading keeps both the marker and the heading",
+    sameWords("Topic\n\nSchedule", numberedHeading) && !!child && child.kind === "list" &&
+    child.items[0].runs[0]?.text === "a." && child.items[0].blocks[0].kind === "heading");
+
 // Senate Meeting #11 (12/4/18): the archive importer stored the agenda as
 // plain paragraphs, so its [Link]s were never links.
 const plainAgenda = "Agenda\n\nNew Business I (40 min)\n\nHomewood Outreach Programs Tour [Link] — Salem Reiner (25 min)\n\nMotion to vote\n\nMotion approved\n\n## Sources\n\n[Senate Meeting #11.docx](https://docs.google.com/document/d/x/edit)";
@@ -327,6 +375,11 @@ check("two readings of a PDF may differ in bullets and hyphens, not letters",
     sameLetters("themes: •  secondhand smoke", "themes:\n\n- second-hand smoke") && !sameLetters("secondhand smoke", "second-hand smokes"));
 check("a changed word is not formatting-only", !sameWords(stored.body.replace("Salem", "Sam"), formattedAgenda));
 const tour = relocateQuote(formattedAgenda, "Homewood Outreach Programs Tour [Link] — Salem Reiner (25 min)");
+const url = "https://example.org/a_b";
+const linked = "[https://example.org/a\\_b](" + url + ")";
+check("an exact URL match hidden in the destination moves to its visible label",
+    inLinkDestination(linked, linked.indexOf(url)) && !inLinkDestination(linked, 1) &&
+    relocateQuote(linked, url)?.startOffset === 0);
 check("a citation broken by a new link moves onto the same words",
     tour?.quote === "Homewood Outreach Programs Tour \\[[Link](https://drive.google.com/file/d/1W6/view?usp=sharing)\\] — *Salem Reiner* (25 min)"
         && formattedAgenda.slice(tour.startOffset, tour.startOffset + tour.quote.length) === tour.quote, tour);

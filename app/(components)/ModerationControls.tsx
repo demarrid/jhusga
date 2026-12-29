@@ -6,18 +6,12 @@ import { useState, useTransition } from "react";
 import { moderate } from "@/server/forum";
 import styles from "@/app/discussion/discussion.module.css";
 
-/**
- * A moderator's controls, and the reason box they cannot get past.
- *
- * The reason is required by the server too; it is here as well so that the
- * moderator writes it while looking at the thing they are hiding, rather than
- * afterwards. It is published verbatim next to the removal and in the log.
- */
 export default function ModerationControls({
     targetType,
     targetId,
     hidden,
     hiddenBy,
+    version,
     locked,
 }: {
     targetType: "post" | "reply";
@@ -25,6 +19,7 @@ export default function ModerationControls({
     hidden: boolean;
     /** "" visible, "screen" awaiting review, "moderator" already decided. */
     hiddenBy: string;
+    version?: string;
     /** Undefined for a reply, which cannot be locked on its own. */
     locked?: boolean;
 }) {
@@ -36,9 +31,12 @@ export default function ModerationControls({
     const awaitingReview = hidden && hiddenBy === "screen";
 
     function act(action: "hide" | "uphold" | "restore" | "lock" | "unlock") {
+        if (action === "restore" && !window.confirm(
+            "Publish the full unredacted original in the discussion? This also removes any redacted copy from the log."
+        )) return;
         startTransition(async () => {
             setError("");
-            const result = await moderate({ targetType, targetId, action, reason });
+            const result = await moderate({ targetType, targetId, action, reason, version });
             if (!result.ok) {
                 setError(result.error ?? "That did not work.");
                 return;
@@ -51,17 +49,15 @@ export default function ModerationControls({
     return (
         <div className={styles.moderationControls}>
             <p className={styles.muted}>
-                {awaitingReview
-                    ? "Screening is holding this, so nobody else can see it. Publishing it or upholding the hold both go in the log under your name — leaving it is the only option that does not."
-                    : "Moderating. Whatever you do here is published under your name, with the reason, in the log."}
+                Decisions are public. Keep private notes brief and omit identifying details.
             </p>
 
             <p className={styles.field}>
                 <input
                     type="text"
                     value={reason}
-                    placeholder="Why — this is published"
-                    aria-label="Reason, which is published"
+                    placeholder="Private reason"
+                    aria-label="Private moderation reason"
                     className={styles.input}
                     onChange={(event) => setReason(event.target.value)}
                 />
@@ -75,7 +71,7 @@ export default function ModerationControls({
                         className={styles.textButton}
                         onClick={() => act("restore")}
                     >
-                        {awaitingReview ? "Publish it" : "Restore"}
+                        Publish unredacted original
                     </button>
                 ) : (
                     <button
@@ -84,15 +80,11 @@ export default function ModerationControls({
                         className={styles.dangerButton}
                         onClick={() => act("hide")}
                     >
-                        Hide
+                        Remove immediately
                     </button>
                 )}
 
-                {/*
-                  * Ending the hold the other way. It stays withheld, but as
-                  * somebody's decision rather than the screening's, which puts
-                  * it back in the listing where it can be disputed.
-                  */}
+
                 {awaitingReview && (
                     <button
                         type="button"
@@ -100,7 +92,7 @@ export default function ModerationControls({
                         className={styles.dangerButton}
                         onClick={() => act("uphold")}
                     >
-                        Uphold the hold
+                        Keep fully private
                     </button>
                 )}
 

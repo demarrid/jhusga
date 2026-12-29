@@ -1,26 +1,9 @@
-import { DEFAULT_CATEGORY_SLUG, FORUM_CATEGORIES } from "@/config/forum";
-import { generateJson } from "@/lib/ai";
+import { FORUM_CATEGORIES } from "@/config/forum";
+import { redactPersonalData } from "@/lib/archive-redaction";
+import { suggestedSpans, reviewBody, type Span } from "@/lib/forum-redaction";
+import { generateText } from "@/lib/ai";
 
-/**
- * Screening a submission before it is posted.
- *
- * A flag holds the submission back: it does not appear on the discussion until
- * a moderator has looked at it. That is a real power to hand to a model, and
- * it is bounded by one rule -- the hold is announced the instant it happens.
- * A row goes into ModerationAction naming what was held and why, so the
- * moderation log shows the holding even while the held text is out of sight.
- *
- * The distinction that makes this acceptable is between withholding something
- * and disappearing it. A reader can see that a post exists, when it was held,
- * on what grounds, and whether anybody has since dealt with it. A false
- * positive is therefore visible as a false positive, which is what makes it
- * appealable -- and appealable matters more than rare, because the poster is
- * anonymous and has nobody to complain to.
- *
- * The other half of the bargain is failing open. No API key, model down,
- * malformed reply, timeout: the submission goes up unscreened and says so.
- */
-
+// Only a complete, explicit clearance can publish automatically.
 export type ScreenVerdict = {
     /** "ok" | "flagged" | "skipped" -- skipped meaning no screening ran. */
     state: "ok" | "flagged" | "skipped";
@@ -28,13 +11,14 @@ export type ScreenVerdict = {
     reason: string;
     /** The category the model would file this under, if it recognised one. */
     categorySlug: string | null;
+    suggestions?: Span[];
 };
 
-const SYSTEM_PROMPT = `You screen submissions to a student government forum at Johns Hopkins University, and you suggest where each one belongs.
+const SYSTEM_PROMPT = `You screen submissions to a student government forum, and you suggest where each one belongs.
 
 You are triaging for a human moderator, not deciding. Flag only what is clearly one of:
 - commercial spam, link farming, or scams
-- targeted harassment of a named individual, threats, or incitement
+- targeted harassment of a named individual, threats, impersonation, retaliation, or incitement
 - sexual content involving minors, or doxxing (someone's address, phone number, or schedule)
 - automated flooding: the same text repeated, or generated filler with no content
 
@@ -55,7 +39,9 @@ Categories, by slug:
 CATEGORY_LIST
 
 Reply with a single JSON object and nothing else:
-{"flag": boolean, "reason": string, "category": string}
+{"flag": boolean, "reason": string, "category": string, "redactions": string[]}
+
+When flagging, suggest short exact excerpts from the body that a moderator should remove to protect people. Include names or identifying context when necessary. Use an empty array if none or if safe partial publication is impossible.
 
 "reason" is one short sentence, empty when flag is false. "category" is one of the slugs above.`;
 
@@ -63,10 +49,8 @@ type ModelResponse = {
     flag?: boolean;
     reason?: string;
     category?: string;
+    redactions?: unknown;
 };
-
-/** Never send the model more than this; a flood is recognisable from the start. */
-const MAX_SCREEN_CHARS = 6_000;
 
 function systemPrompt(): string {
     const list = FORUM_CATEGORIES.map(
@@ -86,7 +70,7 @@ export async function screenSubmission(input: {
     body: string;
 }): Promise<ScreenVerdict> {
     if (!process.env.AI_API_KEY) {
-        return SKIPPED("No model is configured, so this was posted unscreened");
+        return SKIPPED("Screening is not configured");
     }
 
     const submission = [
@@ -94,32 +78,36 @@ export async function screenSubmission(input: {
         `Body:\n${input.body}`,
     ]
         .filter(Boolean)
-        .join("\n\n")
-        .slice(0, MAX_SCREEN_CHARS);
+        .join("\n\n");
 
+    if (redactPersonalData(submission) !== submission) {
+        return { state: "flagged", reason: "Possible private information", categorySlug: null };
+    }
     try {
-        const { value } = await generateJson<ModelResponse>({
+        const response = await generateText({
+            json: true,
             system: systemPrompt(),
             user: `<submission>\n${submission}\n</submission>`,
         });
 
-        const category = FORUM_CATEGORIES.some((entry) => entry.slug === value.category)
-            ? value.category!
-            : DEFAULT_CATEGORY_SLUG;
+        if (response.finishReason !== "stop") return SKIPPED("Incomplete screening");
+        const value = JSON.parse(response.text) as ModelResponse;
+        const category = FORUM_CATEGORIES.find(entry => entry.slug === value?.category)?.slug;
+        if (!category || typeof value.flag !== "boolean" || typeof value.reason !== "string" ||
+            (!value.flag && value.reason.trim())) return SKIPPED("Invalid screening response");
 
         if (value.flag === true) {
             return {
                 state: "flagged",
                 reason: (value.reason ?? "").trim().slice(0, 300) || "Flagged without a reason",
                 categorySlug: category,
+                suggestions: suggestedSpans(reviewBody(input.body), value.redactions),
             };
         }
 
         return { state: "ok", reason: "", categorySlug: category };
-    } catch (cause) {
-        // Deliberately not rethrown. See the note at the top of this file.
-        const message = cause instanceof Error ? cause.message : String(cause);
-        console.error("Screening failed, posting unscreened:", message);
-        return SKIPPED("Screening was unavailable, so this was posted unscreened");
+    } catch {
+        // Provider errors can include the submitted text.
+        return SKIPPED("Screening was unavailable");
     }
 }

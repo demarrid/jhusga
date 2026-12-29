@@ -1,5 +1,6 @@
 'use server'
 
+import { publicArchiveData } from "@/lib/public-archive";
 import { MAX_QUESTION_CHARS, questionFocus } from "@/config/search";
 import {
     answerQuestion,
@@ -87,7 +88,7 @@ export async function askArchive(
         };
     }
 
-    return answerQuestion(asked, { deadline: Date.now() + ANSWER_BUDGET_MS });
+    return publicArchiveData(await answerQuestion(asked, { deadline: Date.now() + ANSWER_BUDGET_MS }));
 }
 
 /**
@@ -116,5 +117,5 @@ export async function askArchiveSources(
 
     if (!withinRateLimit(recentLookups, MAX_LOOKUPS_PER_WINDOW)) return [];
 
-    return sourceDocumentsForQuestion(asked);
+    return publicArchiveData(await sourceDocumentsForQuestion(asked));
 }

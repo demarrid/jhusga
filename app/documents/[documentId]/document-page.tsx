@@ -14,6 +14,8 @@ import { getVersionedDocument, getDocumentVersionContent } from "@/server/docume
 import { getPassedLegislationIds } from "@/server/activity";
 import DocumentDiff from "@/app/(components)/DocumentDiff";
 import { collapseUnchanged, diffLines } from "@/lib/diff";
+import { publicMeeting } from "@/server/meeting-source";
+import MeetingWorkspace from "../meeting/MeetingWorkspace";
 import DocumentViewer from "@/app/(components)/DocumentViewer";
 import CopyLinkButton from "@/app/(components)/CopyLinkButton";
 import DoubleStickyHolder from "@/app/(components)/DoubleStickyHolder";
@@ -106,6 +108,9 @@ export async function DocumentPageBody({ documentId, version, comparing = false 
     const view = await loadVersionedDocument(documentId, version);
     if (!view) notFound();
     const { document } = view;
+
+    const meetingFile = !version && !comparing && document.kind.startsWith("minutes.") &&
+        view.selected.id === view.latest.id ? await publicMeeting(document.id) : null;
     const previousOption = view.options[view.options.findIndex(option => option.id === view.selected.id) - 1];
     const previous = previousOption
         ? await getDocumentVersionContent(document, previousOption.id) : null;
@@ -275,7 +280,7 @@ export async function DocumentPageBody({ documentId, version, comparing = false 
                 )}
                 {document.sourceAccess.mode === "withheld" && (
                     <span className={styles.fileNote}>
-                        Original withheld: it contains personal details removed from this text.
+                        Original withheld for privacy review.
                     </span>
                 )}
                 {document.lineageKey && isComparableKind(document.kind) && (
@@ -362,6 +367,8 @@ export async function DocumentPageBody({ documentId, version, comparing = false 
                         </> : <p>This is the earliest saved version; there is no previous version to compare.</p>}
                     </section>
                     </DocumentVersionSelector>}
+                    {meetingFile && <MeetingWorkspace documentText={meetingFile} />}
+                    {meetingFile && <h2>Archived source</h2>}
                     <DocumentSearchHighlight key={`search-${view.selected.id}`}><DocumentViewer key={`viewer-${view.selected.id}`} blocks={document.blocks} passed={passed} /></DocumentSearchHighlight>
                 </article>
                 )}

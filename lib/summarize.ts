@@ -5,6 +5,7 @@ import { Prisma } from "@prisma/client";
 import { generateJson, isAiQuotaExhausted } from "@/lib/ai";
 import { findQuote } from "@/lib/anchor";
 import { assignCitationOrdinals, remapCitedContent } from "@/lib/cite";
+import { sameWords } from "@/lib/docx-refresh";
 import { documentKindLabel } from "@/lib/kinds";
 import { prisma } from "@/lib/prisma";
 import type { SectionStatus } from "@/lib/sections";
@@ -128,7 +129,12 @@ export type SummarizeResult = {
  * actually read under, so a revision to one prompt leaves the other's cache
  * alone.
  */
-function promptFingerprint(contentHash: string, kind: string, adopted = false): string {
+export function summaryFingerprint({ contentHash, kind, content }: {
+    contentHash: string;
+    kind: string;
+    content: string;
+}): string {
+    const adopted = kind === "resolution" && recordedResolutionPassage(content);
     return createHash("sha256")
         .update(summaryPromptVersion(kind))
         .update(kind.startsWith("minutes.") ? "\\0omit-meeting-date-v1" : "")
@@ -200,6 +206,34 @@ export function isSummarisable(document: {
     return true;
 }
 
+type SummarySource = { title: string; kind: string; content: string; contentHash: string };
+
+/**
+ * Only for a verified formatting migration with every citation accounted for.
+ * Keep older fingerprints intact: a formatting pass cannot certify a summary
+ * against a different prompt. The nightly queue already skips fresh rows, but
+ * revisits empty ones, so an unrecognised empty verdict needs review.
+ */
+export function formattingSummaryPlan(
+    before: SummarySource,
+    after: SummarySource,
+    summary: { status: string; model: string; promptHash: string } | null,
+): "keep" | "review" | { promptHash: string } {
+    if (!summary || !["fresh", "empty"].includes(summary.status)) return "keep";
+    if (before.kind !== after.kind || before.title !== after.title || !sameWords(before.content, after.content) ||
+        (before.kind === "resolution" &&
+            recordedResolutionPassage(before.content) !== recordedResolutionPassage(after.content))) return "review";
+
+    // A short document can cross 400 characters solely through Markdown.
+    // Carry the rule's empty verdict forward without inventing a model run.
+    if (summary.status === "empty" && !summary.model && !summary.promptHash && !isSummarisable(before)) {
+        return isSummarisable(after) ? { promptHash: summaryFingerprint(after) } : "keep";
+    }
+    if (!isSummarisable(after)) return "review";
+    if (summary.promptHash !== summaryFingerprint(before)) return summary.status === "fresh" ? "keep" : "review";
+    return { promptHash: summaryFingerprint(after) };
+}
+
 /** Summarise one document, verify its quotes, and cache the result. */
 export async function summarizeDocument(
     documentId: string,
@@ -246,8 +280,7 @@ export async function summarizeDocument(
         };
     }
 
-    const fingerprint = promptFingerprint(document.contentHash, document.kind,
-        document.kind === "resolution" && recordedResolutionPassage(document.content));
+    const fingerprint = summaryFingerprint(document);
 
     if (
         !options.force &&

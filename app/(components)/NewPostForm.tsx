@@ -33,12 +33,14 @@ export default function NewPostForm({
     const [body, setBody] = useState("");
     const [categorySlug, setCategorySlug] = useState(DEFAULT_CATEGORY_SLUG);
     const [named, setNamed] = useState(false);
+    const [notice, setNotice] = useState("");
     const [error, setError] = useState("");
     const [pending, startTransition] = useTransition();
 
     function submit() {
         startTransition(async () => {
             setError("");
+            setNotice("");
             const result = await createPost({
                 title,
                 body,
@@ -51,6 +53,13 @@ export default function NewPostForm({
                 return;
             }
 
+            if (result.notice) {
+                setTitle("");
+                setBody("");
+                setNamed(false);
+                setNotice(result.notice);
+                return;
+            }
             router.push(`/discussion/${result.id}`);
             router.refresh();
         });
@@ -143,6 +152,7 @@ export default function NewPostForm({
                 </span>
             </p>
 
+            {notice && <p role="status">{notice}</p>}
             <div aria-live="polite">{error && <p className={styles.error}>{error}</p>}</div>
         </form>
     );

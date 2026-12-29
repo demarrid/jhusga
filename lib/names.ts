@@ -47,6 +47,10 @@ const MANUAL_NAME_ALIASES = [
     { alias: "Kayla Marie Gonzalez", canonical: "Kayla Gonzalez" },
     // The 114th attendance sheet's spelling; "San" is a typo in one document.
     { alias: "Sienna San Kim", canonical: "Sienna Sian Kim" },
+    // Confirmed by the maintainer (2026-12-26): one person, 2023-25.
+    { alias: "Tim Huang", canonical: "Timothy Huang" },
+    // The Dining staff page's spelling; "Trinae" is how the recording was transcribed.
+    { alias: "Trinae Price", canonical: "Tranay Price" },
 ] as const;
 
 /**

@@ -61,7 +61,7 @@ async function main() {
         { id: "tim", name: "Tim Huang" }, { id: "timothy", name: "Timothy Huang" },
         { id: "shree", name: "Shreemann Patel" }, { id: "other", name: "Sara Patel" },
     ];
-    assert.equal(matchAccount({ email: "th9435@gmail.com", displayName: "th9435" }, people)?.person.id, "tim");
+    assert.equal(matchAccount({ email: "th9435@gmail.com", displayName: "th9435" }, people)?.person.id, "timothy");
     assert.equal(matchAccount({ email: "spate249@jh.edu", displayName: "spate249" }, people)?.person.id, "shree");
 
     console.log("archive owners: ok");

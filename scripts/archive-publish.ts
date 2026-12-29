@@ -3,13 +3,16 @@ import {classifyDocument} from '../lib/kinds';
 import {readFile,writeFile,mkdir} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
 import {cleanArchiveTranscription} from '../lib/archive-transcription';
-import {redactPersonalData} from '../lib/archive-redaction';
+import {releaseHold,requiresReview} from '../lib/release-review';
+import {redactPersonalData,isPersonalDocument} from '../lib/archive-redaction';
+import {readArchiveWord} from './archive-word';
+import {sameWords,splitSources} from '../lib/docx-refresh';
 process.loadEnvFile('.env');process.env.AI_API_KEY='';process.env.ADMINISTRATOR_LOOKUP_ENABLED='false';
 const base='.archive-local/';
 type File={id:string;name:string;webViewLink:string;mimeType:string;folderPath:string};
 type Chain={title:string;dateLabel:string;start:number;end:number;missingImages?:string[];files:File[]};
 type Vision={id:string;status:string;content:string;nonDocument:boolean;uncertainties:string[];sensitiveFlags:string[];handwritten:boolean};
-type Native=File&{status:string;sha256:string;content:string;flags:string[];quality:string[];error?:string;parts:{content:string;method:string;visionId?:string}[]};
+type Native=File&{status:string;localPath:string;sha256:string;content:string;flags:string[];quality:string[];error?:string;parts:{content:string;method:string;visionId?:string}[]};
 type RecordData={key:string;title:string;source:string;mimeType:string;folderPath:string;content:string;description:string;sessionNumber:number|null;datedAt:Date|null;flags:string[];quality:string[];sourceIds:string[]};
 async function readJson<T>(name:string):Promise<T>{return JSON.parse(await readFile(base+name,'utf8')) as T;}
 function assemble(parts:string[]){let text='';for(const raw of parts){const part=raw.trim();if(!part)continue;
@@ -42,8 +45,10 @@ async function main(){
   prepared.push({key:'archive-chain:'+g.files[0].id,title:g.title,source:g.files[0].webViewLink,mimeType:'text/markdown',folderPath:'Selections of JHU Student Council Archives',content:withSources(content,g.files),description:`${g.dateLabel||'Undated'}. Image-reviewed transcription of ${g.files.length} archival photographs.${quality.length?' Some readings require review.':''}`,sessionNumber:null,datedAt:exactDate(g.dateLabel),flags:[...new Set(pages.flatMap(p=>p.sensitiveFlags))],quality,sourceIds:g.files.map(f=>f.id)});
  }catch(e){pending.push({key:'archive-chain:'+g.files[0].id,title:g.title,reason:String(e)});}}
  const matched=await readJson<File[]>(manifest??'past-matches.json');
+ const wordFiles=new Map<string,Native>();
  for(const f of matched){try{
   const doc=await readJson<Native>('native/'+f.id+'.json');
+  if(doc.parts?.length===1&&doc.parts[0].method==='Word XML')wordFiles.set(f.id,doc);
   if(doc.status==='non-document'){pending.push({key:f.id,title:f.name,reason:'Media/container asset; inventoried, not a text document'});continue;}
   if(doc.status==='error')throw Error(doc.error||'Extraction error');
   const parts:string[]=[];const flags=[...(doc.flags||[])];const quality=[...(doc.quality||[])];
@@ -76,12 +81,33 @@ async function main(){
    if(match){if(repairs.has(r.key))continue;removed.add(r.key);duplicates.push({key:r.key,title:r.title,duplicateOf:match.id,duplicateTitle:match.title});}
    else known.set(k,{id:'pending:'+r.key,title:r.title});}
  }
- const records=prepared.filter(r=>!removed.has(r.key));await writeFile(out('publication-pending.json'),JSON.stringify(pending,null,2));
+ const candidates=prepared.filter(r=>!removed.has(r.key));
  if(manifest)await writeFile(out('duplicates.json'),JSON.stringify(duplicates,null,2));
- await writeFile(out('format-input.json'),JSON.stringify(records));
- for(const r of records){try{const f=await readJson<{original:string;content:string}>('formatted/'+createHash('sha256').update(r.key).digest('hex')+'.json');if(f.original===r.content&&f.content.replace(/\s/g,'')===r.content.replace(/\s/g,''))r.content=f.content;}catch{}}
+ // Compare duplicates on the plain transcript above. Word indentation carries
+ // list depth, so never send structured Word records through whitespace reflow.
+ const reflow=candidates.filter(r=>!wordFiles.has(r.key));
+ await writeFile(out('format-input.json'),JSON.stringify(reflow));
+ for(const r of reflow){try{const f=await readJson<{original:string;content:string}>('formatted/'+createHash('sha256').update(r.key).digest('hex')+'.json');if(f.original===r.content&&f.content.replace(/\s/g,'')===r.content.replace(/\s/g,''))r.content=f.content;}catch{}}
+ for(const r of candidates){
+  const file=wordFiles.get(r.key);
+  if(!file)continue;
+  try{
+   const markdown=await readArchiveWord(r.key,file);
+   r.content=markdown+'\n\n'+splitSources(r.content).sources;
+  }
+  catch{r.quality.push('Word layout could not be verified against the original. Retained XML transcription.');}
+ }
  // After formatting, whose cache is keyed by the unredacted transcription.
- for(const r of records)r.content=redactPersonalData(r.content);
+ const records:RecordData[]=[];
+ for(const r of candidates){
+  r.content=redactPersonalData(r.content,{personal:isPersonalDocument(r.title)});
+  const hold=releaseHold(r.key,r.title,r.content,r.flags);
+  if(hold){pending.push({key:r.key,title:r.title,reason:'Private review required. Publication digest '+hold});continue;}
+  // A release approves the filtered transcription only.
+  if(requiresReview(r.title,r.content,r.flags))r.source='';
+  records.push(r);
+ }
+ await writeFile(out('publication-pending.json'),JSON.stringify(pending,null,2));
  if(!apply){console.log({ready:records.length,pending:pending.length,duplicates:duplicates.length});if(manifest)await (await import('../lib/prisma')).prisma.$disconnect();return;}
  const {prisma}=await import('../lib/prisma');const {recordDocumentVersion}=await import('../lib/document-version-history');const {indexDocumentPassages}=await import('../lib/search');const {reanchorDocument}=await import('../lib/sync');
  const report:{key:string;title:string;status:string;id?:string;flags?:string[];quality?:string[];sourceIds?:string[];error?:string}[]=[];
@@ -89,6 +115,12 @@ async function main(){
  async function worker(){while(next<records.length){const r=records[next++];try{
   const existing=await prisma.document.findUnique({where:{driveFileId:r.key}});const hash=createHash('sha256').update(r.content).digest('hex');
   if(existing&&existing.discoveredVia!=='archive'){report.push({key:r.key,title:r.title,id:existing.id,status:'existing-site-record',flags:r.flags,quality:r.quality,sourceIds:r.sourceIds});continue;}
+  if(existing?.source==='')r.source='';
+  if(existing?.source && !r.source)await prisma.document.update({where:{id:existing.id},data:{source:''},select:{id:true}});
+  // A formatting refresh must move citations spanning multiple list items.
+  if(existing?.content&&existing.contentHash!==hash&&wordFiles.has(r.key)&&sameWords(splitSources(existing.content).body,splitSources(r.content).body)){
+   report.push({key:r.key,title:r.title,id:existing.id,status:'existing-word-record',quality:[...r.quality,'Use refresh-docx.ts --local for a citation-checked formatting refresh.']});continue;
+  }
   if(existing&&existing.contentHash!==hash)await writeFile(base+'publish-backups/'+existing.id+'-'+existing.contentHash+'.json',JSON.stringify(existing));
   const document=await prisma.$transaction(async tx=>{
    if(existing&&existing.contentHash===hash)return existing;

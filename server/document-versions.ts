@@ -5,14 +5,14 @@ import { prisma } from "@/lib/prisma";
 import { demoModeEnabled } from "@/lib/data-mode";
 import { demoDocument } from "@/lib/demo-data";
 import { renderDocument } from "@/lib/render";
-import { isPersonalDocument, redactPersonalData } from "@/lib/archive-redaction";
+import { publicRevision } from "@/lib/public-archive";
 import { mergeUnchangedVersions, selectDocumentVersion, sortVersionOccurrences, versionCutoffDate, versionOptions } from "@/lib/document-versions";
 import { loadDocument, hydrateDocumentDetail, type DocumentDetail } from "@/server/documents";
 
 // Built per call so the entry, and the page rendered from it, carries this
 // document's tag (lib/archive-cache.ts). v3: document tags, not the archive's.
 const cachedVersionedDocument = (documentId: string) => unstable_cache(loadVersionedDocument,
-    ["versioned-document-v5"], { tags: documentCacheTags(documentId), revalidate: DOCUMENT_CACHE_SECONDS });
+    ["versioned-document-v6"], { tags: documentCacheTags(documentId), revalidate: DOCUMENT_CACHE_SECONDS });
 
 /** Cache the whole selected view, including version options and historical reads. */
 export async function getVersionedDocument(documentId: string, requested?: string) {
@@ -78,11 +78,11 @@ export async function getDocumentVersionContent(document: DocumentDetail, versio
 const cachedVersionContent = (tagged: string) => unstable_cache(async (documentId: string, versionId: string) => {
     const version = await prisma.documentVersion.findFirst({
         where: { id: versionId, status: "published", revision: { documentId } },
-        select: { revision: { select: { content: true, document: { select: { title: true } } } } },
+        select: { revision: { select: { content: true, title: true, document: { select: { title: true } } } } },
     });
     // Compared against filtered text, so an old snapshot shows no more than it.
-    return version ? redactPersonalData(version.revision.content, { personal: isPersonalDocument(version.revision.document.title) }) : null;
-}, ["version-content-v3"], { tags: documentCacheTags(tagged), revalidate: DOCUMENT_CACHE_SECONDS });
+    return version ? publicRevision(version.revision.content, version.revision.title, version.revision.document.title) : null;
+}, ["version-content-v4"], { tags: documentCacheTags(tagged), revalidate: DOCUMENT_CACHE_SECONDS });
 
 
 /** Always fresh after source refresh; never render a whole document to read an ID. */

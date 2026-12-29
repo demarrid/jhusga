@@ -48,7 +48,7 @@ export async function generateMetadata({
 /**
  * The forum's front page.
  *
- * Readable by anyone, signed in or not, including the hidden posts and the
+ * Readable by anyone, signed in or not, including the
  * moderation log. Signing in is only ever required to write, and the page says
  * so rather than presenting a wall.
  */
@@ -194,14 +194,7 @@ function PostRow({ post, index }: { post: ForumPostSummary; index: number }) {
             )}
               </div>
 
-            {post.hidden ? (
-                <p className={styles.postPreview}>
-                    Hidden by a moderator: {post.hiddenReason} It is still
-                    readable, and the decision is in the log.
-                </p>
-            ) : (
-                <p className={styles.postPreview}>{post.preview}</p>
-            )}
+            <p className={styles.postPreview}>{post.preview}</p>
             </article>
             <Link className={styles.postArrow} href={`/discussion/${post.id}`} target="_blank" rel="noopener noreferrer" aria-label={`Open ${post.title}`}>↗︎</Link>
         </li>

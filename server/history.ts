@@ -1,3 +1,4 @@
+import { publicArchiveData } from "@/lib/public-archive";
 import { unlistedIds } from "@/lib/document-listing";
 import { unstable_cache } from "next/cache";
 import { cache } from "react";
@@ -159,7 +160,7 @@ export const getHistoryTimeline = cache(async (slug: string): Promise<HistoryTim
     const topic = historyTopic(slug);
     if (!topic) return null;
     if (demoModeEnabled()) return demoHistoryTimeline(topic);
-    const timeline = await cachedHistoryTimeline(slug, await historyVersion([slug]));
+    const timeline = publicArchiveData(await cachedHistoryTimeline(slug, await historyVersion([slug])));
     if (!timeline) return null;
     return {
         ...timeline,

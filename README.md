@@ -30,8 +30,7 @@ The pipeline that enforces this runs once a day:
    (`lib/identity.ts`): the caption first (`S.B.26-27`, `S-B.114.09.08.2026-1`),
    then the date it states. The folder of whichever agenda linked it is the last
    resort, so a report on the 2018/2019 referendum stays the 106th's work rather
-   than becoming the 113th's for having been cited. SharePoint files need Graph
-   credentials when the share is not public (see `.env.example`).
+   than becoming the 113th's for having been cited. Only anonymous SharePoint links are eligible.
 3. **Sync** (`lib/sync.ts`). Compares each export's hash against the stored
    copy. Unchanged documents are skipped; changed ones get a new
    `DocumentRevision` and their citations are re-anchored.
@@ -93,43 +92,19 @@ edits publish; a version that removes a large share of the previous text
 (thresholds by document kind, never for working documents) carries a notice
 linking to the version before it. Review held revisions with `npm run review`.
 
-### The forum, and what it does not keep
+### Forum privacy and moderation
 
-`/discussion` is anonymous, and anonymous against whoever holds the database
-rather than merely against other readers. Posting needs a Hopkins address,
-which is mailed a code through Resend, checked against an HMAC, and then gone:
-what persists is a session row saying somebody at Hopkins signed in, with no
-record of which address, and an anonymous post has no author column at all.
-Officers are the exception, opt-in per post, because a senator posting as a
-senator is on the record.
+Reading is public. Posting requires an email code. Anonymous posts omit an
+author link. Officeholders may opt in to a named byline. The sign-in service
+uses temporary hashes, sessions and network rate counters.
 
-Rate limiting works without identity for the same reason. `lib/ratelimit.ts`
-keys a counter on an HMAC of the action, the caller's network coarsened to a
-/24, and the window, under a salt mixed with the UTC date. No address is
-written down, the key stops being computable at midnight, and `RateBucket` has
-no column pointing at a post -- so "which posts came from this address" is not
-a query anyone can write. It is imprecise on purpose: it exists to stop
-somebody posting every ten seconds, not to make evasion impossible.
-
-Screening (`lib/moderate.ts`) holds a flagged submission back instead of
-publishing it, and announces the hold in the same request: a row goes into
-`ModerationAction` naming what was held and why. So the text waits and the fact
-that it is waiting does not. `/discussion/moderation` carries both the held
-queue -- readable, so the hold can be checked against what was written -- and
-every decision since. A moderator ends a hold by publishing it or upholding it
-under their own name; either way it leaves the queue and enters the log.
-
-Two things withhold content and they are kept distinct by `hiddenBy`. A
-screening hold is a model's guess nobody has checked, so it stays out of the
-listing entirely. A moderator's decision has a person behind it, so it stays
-listed and readable behind a click, where it can be argued with. Every failure
-path in screening -- no key, model down, malformed reply -- posts unscreened.
-
-There is no author-side delete, which is a rule and not a gap. Where nobody is
-named, withdrawing your own words means being able to say something about
-somebody, let it be read, and then remove every trace that it was said. Posts
-come down only through a moderator, so every removal is one somebody signed
-their name to.
+Submissions flagged locally or by screening, including incomplete checks,
+wait for moderator review. Removed material stays in the private queue until
+restored. Moderators can publish a redacted body and rule category in the
+public decision log while keeping the original private. Replacing, withdrawing
+or restoring clears the previous public copy. Apply the moderation redactions
+migration before deploying this version.
+See [release review](docs/release-review.md) for the archive and forum checks.
 
 ### Why the citations survive amendments
 

@@ -1,4 +1,5 @@
 import { presentationSections } from "@/lib/presentation-sections";
+import { nominationSlides } from "@/lib/nomination-slides";
 import type { DocumentImage } from "@/lib/document-images";
 import type { AnnotationSpan } from "@/lib/anchor";
 import type { SmallCapsRange } from "@/lib/small-caps";
@@ -201,7 +202,8 @@ export function renderDocument(
     options: RenderOptions = {},
 ): Block[] {
     content = maskImagePayloads(content);
-    const resolved = resolveSpans(content, spans);
+    const { kept, overlaps } = resolveSpans(content, spans);
+    const targets = [...(options.navigationTargets ?? []), ...overlaps];
     const smallCaps = [...options.smallCaps ?? []].sort((a, b) => a.start - b.start);
     const superscript = [...options.superscript ?? []].sort((a, b) => a.start - b.start);
     const anchored = new Set<string>();
@@ -211,8 +213,9 @@ export function renderDocument(
     // Recognize its structure narrowly; minutes and tables keep authored breaks.
     const report = /^TEN FOR ON E\s*:/m.test(content) && /^Introduction \| 0[12]$/m.test(content);
     const oieReport = /^Office of Institutional Equity \| \d{4} Annual Report$/m.test(content);
-    const inline: Inline = (ranges, mode) => {
-        const runs = inlineRuns(content, ranges, resolved, anchored, mode, options.navigationTargets, options.images?.filter(image => image.inline), smallCaps, superscript);
+    const inlineImages = options.images?.filter(image => image.inline);
+    const inline = (ranges: Range[], mode?: "cell", images = inlineImages) => {
+        const runs = inlineRuns(content, ranges, kept, anchored, mode, targets, images, smallCaps, superscript);
         return slides.length || report || pdfBylaws ? runs.map(run => ({ ...run, text: run.text.replace(/\n/g, " ") })) : runs;
     };
 
@@ -222,6 +225,26 @@ export function renderDocument(
     // Same keys the outline links to. Stamping them here, rather than wrapping
     // the stored text, leaves citation offsets where they were.
     const { anchors, minutesEntries } = indexSections(content);
+    const nominations = nominationSlides(content);
+    if (nominations && !options.images?.some(image => !image.inline)) {
+        const [committee, roster, sources] = nominations.headings;
+        const blocks = parseBlocks(lines.filter(line => line.start < nominations.sentence[0].start), inline, anchors);
+        const title = blocks.find(block => block.kind === "heading" && block.sectionId === anchors.get(committee.start));
+        if (title?.kind === "heading") {
+            for (const run of title.runs) run.text = run.text.replace(/ — /g, " ");
+        }
+        blocks.push({ kind: "paragraph", runs: inline(nominations.sentence) });
+        blocks.push({ kind: "heading", level: 2, sectionId: anchors.get(roster.start),
+            runs: inline([{ start: roster.start + 3, end: roster.start + 3 + roster.title.length }]) });
+        for (const nominee of nominations.nominees) {
+            // Adjacent names are separated only by spaces. Keep each image
+            // marker with its own column instead of the previous line's end.
+            const images = inlineImages?.filter(i => i.offset >= nominee.name.start && i.offset < nominee.name.end);
+            blocks.push({ kind: "heading", level: 3, runs: inline([nominee.name], undefined, images) });
+            for (const paragraph of nominee.paragraphs) blocks.push({ kind: "paragraph", runs: inline(paragraph) });
+        }
+        return [...blocks, ...parseBlocks(lines.filter(line => line.start >= sources.start), inline, anchors)];
+    }
 
     // Historical XLSX imports are already Markdown, unlike live tab/CSV exports.
     // Require an actual pipe header/separator pair and no native delimiters so
@@ -243,7 +266,7 @@ export function renderDocument(
         const at = image.offset === content.length ? lines.length : lines.findIndex(line => line.start === image.offset);
         if (at < from) continue;
         blocks.push(...parse(lines.slice(from, at)));
-        const asset = { src: image.src, alt: image.alt, width: image.width, height: image.height, ...(image.seal ? { seal: true } : {}) };
+        const asset = { src: image.src, alt: image.alt, width: image.width, height: image.height, ...(image.seal ? { seal: true } : {}), ...(image.marker ? { marker: true } : {}) };
         blocks.push({ kind: "paragraph", runs: [{ text: "", image: asset,
             bold: false, italic: false, strike: false, href: null, annotationId: null, anchor: false }] });
         from = at;
@@ -487,13 +510,13 @@ type ResolvedSpan = { id: string; startOffset: number; endOffset: number };
  * Drop unusable spans and reduce the rest to a non-overlapping, ordered list.
  *
  * Overlapping highlights cannot be represented as a flat sequence of runs, so
- * the first one claims the range. Ordering is what lets the scan below walk
- * spans with a single forward cursor.
+ * the first one claims the range. Keep the other links as navigation targets
+ * so a short citation inside a longer one still scrolls to its own passage.
  */
 function resolveSpans(
     content: string,
     spans: AnnotationSpan[],
-): ResolvedSpan[] {
+) {
     const usable = spans
         .filter(
             (span): span is ResolvedSpan =>
@@ -507,13 +530,17 @@ function resolveSpans(
         .sort((a, b) => a.startOffset - b.startOffset || b.endOffset - a.endOffset);
 
     const kept: ResolvedSpan[] = [];
+    const overlaps: { id: string; offset: number }[] = [];
     let cursor = 0;
     for (const span of usable) {
-        if (span.startOffset < cursor) continue;
+        if (span.startOffset < cursor) {
+            overlaps.push({ id: `annotation-${span.id}`, offset: span.startOffset });
+            continue;
+        }
         kept.push(span);
         cursor = span.endOffset;
     }
-    return kept;
+    return { kept, overlaps };
 }
 
 function toLines(content: string): Line[] {
@@ -1051,6 +1078,7 @@ function trimmedRange(line: Line, from: number, to: number): Range {
 }
 
 type PendingItem = {
+    headingMarker?: InlineRun[];
     checked?: boolean;
     ranges: Range[];
     blocks: Block[];
@@ -1118,7 +1146,8 @@ function parseList(
         items.push(
             current.headingLevel > 0
                 ? {
-                    runs: [],
+                    runs: current.headingMarker ?? [],
+                    ...(current.typedMarker ? { typedMarker: current.typedMarker } : {}),
                     blocks: [
                         {
                             kind: "heading",
@@ -1296,12 +1325,14 @@ function parseList(
         // whenever an agenda item is styled as a heading in the source.
         const rest = line.text.slice(marker.width);
         const heading = HEADING.exec(rest);
-        const typed = !heading && (marker.style === "letter" || marker.style === "roman");
-        const width = typed ? marker.indent : marker.width + (heading?.[0].length ?? 0);
+        const typed = marker.style === "letter" || marker.style === "roman";
+        const width = typed && !heading ? marker.indent : marker.width + (heading?.[0].length ?? 0);
         const task = !first.ordered && !heading ? /^\[([ xX])\]\s+/.exec(rest) : null;
 
         current = {
             ranges: [lineRange(afterMarker(heading ? withoutHeadingId(line) : line, width + (task?.[0].length ?? 0)))],
+            // A typed marker belongs in the list margin, outside the heading.
+            ...(typed && heading ? { headingMarker: inline([trimmedRange(line, marker.indent, marker.width)]) } : {}),
             ...(task ? { checked: task[1].toLowerCase() === "x" } : {}),
             blocks: [],
             headingLevel: heading ? heading[1].length : 0,
@@ -1536,7 +1567,7 @@ function inlineRuns(
                 (image.offset < range.start && /^[ \t]*$/.test(content.slice(image.offset, range.start))));
             if (anchored.has(key) || !belongs || (offset < image.offset && index < text.length)) continue;
             flush();
-            runs.push({ text: "", image: { src: image.src, alt: image.alt, width: image.width, height: image.height, inline: true, ...(image.seal ? { seal: true } : {}) },
+            runs.push({ text: "", image: { src: image.src, alt: image.alt, width: image.width, height: image.height, inline: true, ...(image.seal ? { seal: true } : {}), ...(image.marker ? { marker: true } : {}) },
                 bold: false, italic: false, strike: false, href: null, annotationId: null, anchor: false });
             anchored.add(key);
         }

@@ -1,5 +1,6 @@
 "use server";
 
+import { publicArchiveData } from "@/lib/public-archive";
 import { unstable_cache } from "next/cache";
 import { ARCHIVE_CACHE_TAG, DIRECTORY_CACHE_SECONDS } from "@/lib/archive-cache";
 
@@ -38,7 +39,7 @@ export async function getContactDirectory(
     session: number = SESSION_NUMBER,
 ): Promise<ContactDirectory> {
     if (demoModeEnabled()) return demoDirectory();
-    return cachedContactDirectory(session);
+    return publicArchiveData(await cachedContactDirectory(session));
 }
 
 async function loadContactDirectory(session: number): Promise<ContactDirectory> {

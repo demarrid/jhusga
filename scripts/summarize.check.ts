@@ -20,7 +20,7 @@
  * included, because defaulting to NULLS FIRST under DESC is the specific thing
  * that broke.
  */
-import { SUMMARY_QUEUE_ORDER } from "../lib/summarize";
+import { formattingSummaryPlan, summaryFingerprint, SUMMARY_QUEUE_ORDER } from "../lib/summarize";
 
 let failures = 0;
 function check(label: string, condition: boolean, detail?: unknown) {
@@ -97,6 +97,29 @@ function compare(left: QueueRow, right: QueueRow): number {
 
     return 0;
 }
+
+const original = { title: "Minutes", kind: "minutes.senate", content: "Meeting notes. ".repeat(40), contentHash: "old" };
+const formatted = { ...original, content: "**" + original.content.trim() + "**", contentHash: "new" };
+const current = { status: "fresh", model: "fixture", promptHash: summaryFingerprint(original) };
+for (const status of ["fresh", "empty"]) {
+    const plan = formattingSummaryPlan(original, formatted, { ...current, status });
+    check(status + " summaries keep their verdict and use the new fingerprint",
+        typeof plan === "object" && plan.promptHash === summaryFingerprint(formatted) && plan.promptHash !== current.promptHash);
+}
+check("a previous prompt is never certified by formatting",
+    formattingSummaryPlan(original, formatted, { ...current, promptHash: "older" }) === "keep" &&
+    formattingSummaryPlan(original, formatted, { ...current, status: "empty", promptHash: "older" }) === "review");
+check("a stale summary stays stale", formattingSummaryPlan(original, formatted, { ...current, status: "stale" }) === "keep");
+check("new words and reclassification require review",
+    formattingSummaryPlan(original, { ...formatted, content: formatted.content + "Amended" }, current) === "review" &&
+    formattingSummaryPlan(original, { ...formatted, kind: "resolution" }, current) === "review");
+const short = { ...original, content: "A".repeat(397) };
+const longer = { ...formatted, content: "**" + short.content + "**" };
+const empty = { status: "empty", model: "", promptHash: "" };
+const carried = formattingSummaryPlan(short, longer, empty);
+check("formatting alone crossing the length cutoff retains the empty verdict",
+    typeof carried === "object" && carried.promptHash === summaryFingerprint(longer));
+check("short documents still under the cutoff need no update", formattingSummaryPlan(short, short, empty) === "keep");
 
 console.log("SUMMARY_QUEUE_ORDER");
 

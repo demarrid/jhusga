@@ -23,13 +23,14 @@ async function main(){
    if(!row._count.revisions)failures.push(entry.title+': revision missing');
    if(!row.summary||!['fresh','empty'].includes(row.summary.status))failures.push(entry.title+': summary not current');
   }
-  const accounted=new Set([...report.flatMap(r=>r.sourceIds),...duplicates.map(d=>d.key)]);
+  const pending=JSON.parse(await readFile(base+'publication-pending.json','utf8')) as {key:string}[];
+  const accounted=new Set([...pending.map(d=>d.key),...report.flatMap(r=>r.sourceIds),...duplicates.map(d=>d.key)]);
   const unaccounted=matches.filter(m=>!accounted.has(m.id));
   if(unaccounted.length)failures.push(`${unaccounted.length} source files unaccounted for`);
   const live=[];
-  for(const entry of [report[0],report[Math.floor(report.length/2)],report[report.length-1]]){
+  for(const entry of [report[0],report[Math.floor(report.length/2)],report[report.length-1]].filter(Boolean)){
    const url='https://sgaarchives.org/documents/'+entry.id;const response=await fetch(url);const html=await response.text();
-   const ok=response.status===200&&entry.sourceIds.some(id=>html.includes(id));live.push({title:entry.title,url,status:response.status,sourceLink:ok});
+   const ok=response.status===200&&!entry.sourceIds.some(id=>html.includes(id));live.push({title:entry.title,url,status:response.status,noOriginalLink:ok});
    if(!ok)failures.push('Live check failed: '+url);
   }
   const result={documents:rows.length,duplicatesSkipped:duplicates.length,sourceFiles:matches.length,searchPassages:rows.reduce((n,r)=>n+r._count.passages,0),live,failures};

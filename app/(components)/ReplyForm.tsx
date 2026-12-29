@@ -18,12 +18,14 @@ export default function ReplyForm({
     const router = useRouter();
     const [body, setBody] = useState("");
     const [named, setNamed] = useState(false);
+    const [notice, setNotice] = useState("");
     const [error, setError] = useState("");
     const [pending, startTransition] = useTransition();
 
     function submit() {
         startTransition(async () => {
             setError("");
+            setNotice("");
             const result = await createReply({ postId, body, postAsOfficer: named });
 
             if (!result.ok) {
@@ -31,6 +33,7 @@ export default function ReplyForm({
                 return;
             }
 
+            setNotice(result.notice ?? "");
             setBody("");
             setNamed(false);
             router.refresh();
@@ -75,6 +78,7 @@ export default function ReplyForm({
                 </button>
             </p>
 
+            {notice && <p role="status">{notice}</p>}
             <div aria-live="polite">{error && <p className={styles.error}>{error}</p>}</div>
         </form>
     );

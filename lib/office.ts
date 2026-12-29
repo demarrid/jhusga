@@ -187,6 +187,21 @@ export function docxRuns(buffer: Buffer): DocxRun[] | null {
     return runs;
 }
 
+/** Use the marker forms the viewer recognizes for nested Word outlines. */
+function wordMarker(format: string | undefined, ordinal: number, depth: number): string {
+    if (format === "bullet") return "- ";
+    if (format === "none") return "";
+    // At the left margin the reader treats letters as prose (e.g. initials).
+    if (depth && format === "lowerLetter" && ordinal >= 1 && ordinal <= 26) {
+        return String.fromCharCode(96 + ordinal) + ". ";
+    }
+    if (depth && format === "lowerRoman" && ordinal >= 1 && ordinal < 40) {
+        const units = ["", "i", "ii", "iii", "iv", "v", "vi", "vii", "viii", "ix"];
+        return "x".repeat(Math.floor(ordinal / 10)) + units[ordinal % 10] + ". ";
+    }
+    return ordinal + ". ";
+}
+
 /** Preserve Word's paragraph boundaries, emphasis, headings, lists and tables. */
 export function docxToMarkdown(buffer: Buffer): string | null {
     const zip = openZip(buffer);
@@ -231,7 +246,7 @@ export function docxToMarkdown(buffer: Buffer): string | null {
         const props = /<w:pPr\b[^>]*>([\s\S]*?)<\/w:pPr>/.exec(fragment)?.[1] ?? "";
         const heading = /<w:pStyle\b[^>]*w:val="Heading([1-6])"/i.exec(props)?.[1];
         const outline = /<w:outlineLvl\b[^>]*w:val="([0-5])"/.exec(props)?.[1];
-        if (heading || outline !== undefined) return "#".repeat(heading ? Number(heading) : Number(outline) + 1) + " " + text;
+        if (heading || outline !== undefined) text = "#".repeat(heading ? Number(heading) : Number(outline) + 1) + " " + text;
         const numId = /<w:numId\b[^>]*w:val="(\d+)"/.exec(props)?.[1];
         if (numId && numId !== "0") {
             const depth = Math.min(8, Number(/<w:ilvl\b[^>]*w:val="(\d+)"/.exec(props)?.[1] ?? 0));
@@ -239,13 +254,16 @@ export function docxToMarkdown(buffer: Buffer): string | null {
             const abstract = /w:abstractNumId\b[^>]*w:val="(\d+)"/.exec(num)?.[1];
             const definition = abstract && new RegExp('<w:abstractNum\\b[^>]*w:abstractNumId="' + abstract + '"[^>]*>([\\s\\S]*?)<\\/w:abstractNum>').exec(numbering)?.[1];
             const level = definition && new RegExp('<w:lvl\\b[^>]*w:ilvl="' + depth + '"[^>]*>([\\s\\S]*?)<\\/w:lvl>').exec(definition)?.[1];
-            const bullet = level && /w:numFmt\b[^>]*w:val="bullet"/.test(level);
+            const override = new RegExp('<w:lvlOverride\\b[^>]*w:ilvl="' + depth + '"[^>]*>([\\s\\S]*?)<\\/w:lvlOverride>').exec(num)?.[1];
+            const settings = (override ?? "") + (level ?? "");
+            const format = /<w:numFmt\b[^>]*w:val="([^"]+)"/.exec(settings)?.[1];
             const key = numId + ":" + depth;
-            const start = Number((level && /w:start\b[^>]*w:val="(\d+)"/.exec(level)?.[1]) || 1);
+            const start = Number(/<w:startOverride\b[^>]*w:val="(\d+)"/.exec(settings)?.[1]
+                ?? /<w:start\b[^>]*w:val="(\d+)"/.exec(settings)?.[1] ?? 1);
             const ordinal = listCounts.has(key) ? listCounts.get(key)! + 1 : start;
             listCounts.set(key, ordinal);
             for (let lower = depth + 1; lower <= 8; lower++) listCounts.delete(numId + ":" + lower);
-            text = "   ".repeat(depth) + (bullet ? "- " : ordinal + ". ") + text;
+            text = "   ".repeat(depth) + wordMarker(format, ordinal, depth) + text;
         }
         return text;
     };

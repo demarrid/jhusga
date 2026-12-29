@@ -36,7 +36,14 @@ class PipelineChecks(unittest.TestCase):
    base=Path(d);(base/'vision').mkdir();image=base/'page.jpg';vision.Image.new('RGB',(16,16),'white').save(image)
    payload={'choices':[{'finish_reason':'length','message':{'content':'{"content":"partial'}}]}
    with patch.object(vision,'BASE',base),patch.object(vision,'env',return_value={'AI_PROVIDER':'openai','AI_MODEL':'test-model','AI_API_KEY':'test-key'}),patch.object(vision.urllib.request,'urlopen',return_value=io.BytesIO(json.dumps(payload).encode())):
-    result=vision.review({'id':'test','imagePath':str(image),'title':'Test'})
+    task={'id':'test','imagePath':str(image),'title':'Test'}
+    held=vision.review(task)
+    self.assertEqual(held['status'],'held')
+    vision.urllib.request.urlopen.assert_not_called()
+    vision.env.return_value['ARCHIVE_VISION_APPROVALS']=held['reviewDigest']
+    self.assertEqual(vision.review({**task,'name':'changed'})['status'],'held')
+    vision.urllib.request.urlopen.assert_not_called()
+    result=vision.review(task)
    self.assertEqual(result['status'],'error');self.assertIn('Incomplete output',result['error'])
  def test_word_paragraphs_and_table_survive(self):
   xml=b'<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:r><w:t>First paragraph.</w:t></w:r></w:p><w:p><w:r><w:t>Second paragraph.</w:t></w:r></w:p><w:tbl><w:tr><w:tc><w:p><w:r><w:t>0</w:t></w:r></w:p></w:tc></w:tr></w:tbl></w:body></w:document>'

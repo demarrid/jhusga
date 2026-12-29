@@ -18,46 +18,13 @@ export const dynamic = "force-dynamic";
 // One read per request, shared between the metadata and the page.
 const loadPost = cache(getPost);
 
-/**
- * The embed for a thread is the thread's own title and its opening lines,
- * which is what a reader following the link would see first anyway.
- *
- * A hidden thread's text stays on the page behind a click and nowhere else:
- * the description says it was hidden and why, and the page is kept out of
- * search results, because a moderator's decision should not be undone by
- * whatever crawled the page before they made it.
- */
-export async function generateMetadata({
-    params,
-}: {
-    params: Promise<{ postId: string }>;
-}): Promise<Metadata> {
-    const { postId } = await params;
-    const post = await loadPost(postId);
-    if (!post) notFound();
+// A preview can outlive a takedown. Keep submission text out of embeds.
+export const metadata: Metadata = {
+    ...pageMetadata({ title: "Discussion thread", description: "Student discussion",
+        path: "/discussion", noIndex: true }),
+    alternates: null,
+};
 
-    const description = post.hidden
-        ? `${post.hiddenBy === "screen" ? "Held for review" : "Hidden by a moderator"}: ${post.hiddenReason} ` +
-          `The text is still readable on the page, and the decision is in the moderation log.`
-        : post.body;
-
-    return pageMetadata({
-        title: post.title,
-        description,
-        path: `/discussion/${post.id}`,
-        type: "article",
-        noIndex: post.hidden,
-    });
-}
-
-/**
- * One thread.
- *
- * Hidden material is rendered here rather than withheld: collapsed behind a
- * summary that names the reason, but present. A reader who cannot see what was
- * removed has no way to judge whether removing it was right, and that
- * judgement is the only real check on a forum with one moderator.
- */
 export default async function Thread({
     params,
 }: {
@@ -96,13 +63,7 @@ export default async function Thread({
                 {post.locked && " · replies are locked"}
             </p>
 
-            <Body
-                text={post.body}
-                hidden={post.hidden}
-                hiddenBy={post.hiddenBy}
-                reason={post.hiddenReason}
-                what="thread"
-            />
+            <Body text={post.body} />
 
             {moderating && (
                 <ModerationControls
@@ -131,13 +92,7 @@ export default async function Thread({
                         {formatDateShort(reply.createdAt)}
                     </p>
 
-                    <Body
-                        text={reply.body}
-                        hidden={reply.hidden}
-                        hiddenBy={reply.hiddenBy}
-                        reason={reply.hiddenReason}
-                        what="reply"
-                    />
+                    <Body text={reply.body} />
 
                     {moderating && (
                         <ModerationControls
@@ -154,7 +109,7 @@ export default async function Thread({
             {post.locked ? (
                 <p className={styles.lockedNotice}>
                     A moderator locked this thread. It stays readable, and the
-                    reason is in the{" "}
+                    decision is in the{" "}
                     <Link className={styles.inlineLink} href="/discussion/moderation">
                         log
                     </Link>
@@ -193,23 +148,7 @@ function Byline({ author }: { author: ForumAuthor }) {
     );
 }
 
-/**
- * Collapsed rather than removed, using plain `details` so it works without
- * JavaScript — a reader on a locked-down browser can still audit a removal.
- */
-function Body({
-    text,
-    hidden,
-    hiddenBy,
-    reason,
-    what,
-}: {
-    text: string;
-    hidden: boolean;
-    hiddenBy: string;
-    reason: string;
-    what: string;
-}) {
+function Body({ text }: { text: string }) {
     const paragraphs = text.split(/\n{2,}/).filter((line) => line.trim().length > 0);
 
     const content = paragraphs.map((paragraph, index) => (
@@ -218,18 +157,5 @@ function Body({
         </p>
     ));
 
-    if (!hidden) return <div className={styles.body}>{content}</div>;
-
-    // A held item and a hidden one read differently on purpose. One is a
-    // machine's guess nobody has checked; the other is somebody's decision.
-    return (
-        <details className={styles.hiddenBody}>
-            <summary>
-                {hiddenBy === "screen"
-                    ? `Screening is holding this ${what} until a moderator looks at it, so it is not listed on the discussion: ${reason}`
-                    : `A moderator hid this ${what}: ${reason}`}
-            </summary>
-            <div className={styles.body}>{content}</div>
-        </details>
-    );
+    return <div className={styles.body}>{content}</div>;
 }

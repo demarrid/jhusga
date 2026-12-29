@@ -11,14 +11,15 @@ import { recordDocumentVersion } from "../lib/document-version-history";
  * An archive import (text run together, with a Sources footer) is refreshed when
  * the PDF has the same letters and digits in the same order; its footer stays,
  * and every citation must land on the same words. Images saved with the old
- * text do not carry over: run scripts/backfill-pdf-media.ts again afterwards.
+ * text do not carry over: run scripts/pdf-image-markers.ts --write again afterwards.
  */
 import { readFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { extractText } from "unpdf";
 import { extractPdfText, isPdfFile } from "../lib/drive";
 import { sanitizeExport, deriveDescription } from "../lib/markdown";
-import { redactPersonalData } from "../lib/archive-redaction";
+import { releaseHold } from "../lib/release-review";
+import { isPersonalDocument, redactPersonalData } from "../lib/archive-redaction";
 import { findQuote } from "../lib/anchor";
 import { relocateQuote, sameLetters, splitSources } from "../lib/docx-refresh";
 import { prisma } from "../lib/prisma";
@@ -36,11 +37,14 @@ async function main() {
     if (!isPdfFile({ name: document.title, mimeType: document.mimeType })
         || document.reviewState !== "published") throw new Error("Requires a published PDF.");
     const bytes = new Uint8Array(readFileSync(pdfPath));
-    const legacy = redactPersonalData(sanitizeExport((await extractText(bytes.slice(), { mergePages: true })).text));
-    const extracted = redactPersonalData(await extractPdfText(bytes.slice()));
+    const options = { personal: isPersonalDocument(document.title) };
+    const legacy = redactPersonalData(sanitizeExport((await extractText(bytes.slice(), { mergePages: true })).text), options);
+    const extracted = redactPersonalData(await extractPdfText(bytes.slice()), options);
     const stored = splitSources(document.content);
     const archived = document.discoveredVia === "archive" && stored.sources !== "" && sameLetters(stored.body, extracted);
     const content = archived ? `${extracted}\n\n${stored.sources}` : extracted;
+    const hold = releaseHold(document.driveFileId, document.title, content);
+    if (hold) throw new Error("Publication awaiting local review " + hold);
     if (!archived && document.content !== legacy && document.content !== content) {
         throw new Error("PDF differs from the published source; use the normal sync/review workflow.");
     }
