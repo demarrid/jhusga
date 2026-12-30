@@ -230,6 +230,43 @@ function highlighted(blocks: Block[], id: string): string {
         .join("");
 }
 
+const flatSenate = [
+    "112th University Student Government Association", "Senate Meeting #23", "March 25, 2025", "AGENDA",
+    "1. Call to Order and Attendance (1 min)", "a. Excused Absentees: A,", "B and C",
+    "MINUTES", "10. Call to Order and Attendance (1 min)", "First Reading",
+    "e. Board of Directors Amendment", "i. Introduction.", "ii. A section has been added to one of the articles, which",
+    "states the goals of the committee and comprises of the", "committee chairs. Next sentence.",
+    "1. Tuesday", "2. Wednesday", "iii. Next point.", "16. Second Reading",
+].join("\n");
+const committeeQuote = "A section has been added to one of the articles, which states the goals of the committee and comprises of the committee chairs.";
+const senateBlocks = renderDocument(flatSenate, [{ id: "committee", ...findQuote(flatSenate, committeeQuote)! }]);
+const senateOutline = documentSections(flatSenate, { anchored: blockSectionIds(senateBlocks) });
+check("flattened minutes retain the agenda, minutes, and nested letter, roman and schedule labels",
+    senateOutline.map(s => s.title).join("|") === "AGENDA|MINUTES" &&
+    senateOutline[1].children.map(s => s.title).join("|") === "10. Call to Order and Attendance (1 min)|First Reading|16. Second Reading" &&
+    senateBlocks.filter(b => b.kind === "paragraph" && b.clause).map(b => b.kind === "paragraph" && b.clause?.depth).join() === "0,0,1,1,2,2,1");
+check("a minutes quote spanning three printed lines is readable and anchored once",
+    highlighted(senateBlocks, "committee") === committeeQuote &&
+    allRuns(senateBlocks).filter(r => r.anchor && r.annotationId === "committee").length === 1);
+const flatOpinion = [
+    "JUDICIARY OF THE STUDENT GOVERNMENT ASSOCIATION", "Syllabus", "Case summary.",
+    "Opinion of the Court", "I", "This case concerns record-", "keeping.",
+    "II", "Meeting Notes: The minutes were reviewed.", "V", "Document Transparency and Protection During Formal",
+    "Inquiries: Any amendment to a protected document must be approved", "by the Judiciary until the formal inquiry has concluded.",
+    "VI", "Appointments: The next section begins here.",
+].join("\n");
+const formalQuote = "Any amendment to a protected document must be approved by the Judiciary until the formal inquiry has concluded.";
+const judicialBlocks = renderDocument(flatOpinion, [{ id: "formal", ...findQuote(flatOpinion, formalQuote)! }]);
+check("a wrapped judicial topic has a single section link and its own citation stays out of the following section",
+    documentSections(flatOpinion, { anchored: blockSectionIds(judicialBlocks) })[1]?.children[2]?.title ===
+        "V Document Transparency and Protection During Formal Inquiries" &&
+    judicialBlocks.some(block => block.kind === "paragraph" && runsText(block.runs) === formalQuote) &&
+    highlighted(judicialBlocks, "formal") === formalQuote &&
+    runsText(allRuns(judicialBlocks)).includes("record-keeping."));
+check("structured minutes and opinions retain authored headings",
+    renderDocument(flatSenate.replace("First Reading", "## First Reading"), []).some(b => b.kind === "heading" && runsText(b.runs) === "First Reading") &&
+    renderDocument(flatOpinion.replace("Syllabus", "## Syllabus"), []).some(b => b.kind === "heading" && runsText(b.runs) === "Syllabus"));
+
 const nomineeNames = ["KOBI KHONG", "NASREEN NAQCI", "SHALALA LENY", "VANESSA HAN"];
 const deck = [
     "# KSAS CURRICULUM COMMITTEE NOMINATIONS", "PRESENTED BY VICE PRESIDENT KOBI KHONG",

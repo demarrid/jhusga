@@ -1,5 +1,6 @@
 import { presentationSections } from "@/lib/presentation-sections";
 import { nominationSlides } from "@/lib/nomination-slides";
+import { pdfReading, type PdfPart } from "@/lib/pdf-reading";
 /**
  * The sections a reader can jump to in a document.
  *
@@ -449,7 +450,12 @@ function countSections(sections: DocumentSection[]): number {
     return sections.reduce((total, section) => total + 1 + countSections(section.children), 0);
 }
 
-type Index = { sections: DocumentSection[]; anchors: Map<number, string>; minutesEntries: Map<number, string> };
+type Index = {
+    sections: DocumentSection[];
+    anchors: Map<number, string>;
+    minutesEntries: Map<number, string>;
+    pdfParts?: PdfPart[];
+};
 
 /**
  * The line offset of every candidate section, and the id lib/render.ts stamps
@@ -618,6 +624,19 @@ function truncate(sections: DocumentSection[], depth: number): DocumentSection[]
 }
 
 export function indexSections(content: string): Index {
+    const pdfParts = pdfReading(content);
+    if (pdfParts) {
+        const sections: DocumentSection[] = [];
+        const anchors = new Map<number, string>();
+        for (const { start, title, level } of pdfParts) {
+            if (!title) continue;
+            const id = "section-" + start;
+            anchors.set(start, id);
+            const parent = level === 3 ? sections.at(-1) : undefined;
+            (parent?.children ?? sections).push({ id, title, children: [] });
+        }
+        return { sections, anchors, minutesEntries: new Map(), pdfParts };
+    }
     const slides = nominationSlides(content)?.headings ?? presentationSections(content);
     if (slides.length) return {
         sections: slides.map((heading, index) => ({

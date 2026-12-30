@@ -224,7 +224,26 @@ export function renderDocument(
     const lines = toLines(content).filter(line => !pdfBylaws || !/^\d+$/.test(line.text.trim()));
     // Same keys the outline links to. Stamping them here, rather than wrapping
     // the stored text, leaves citation offsets where they were.
-    const { anchors, minutesEntries } = indexSections(content);
+    const { anchors, minutesEntries, pdfParts } = indexSections(content);
+    if (pdfParts && !options.images?.some(image => !image.inline)) {
+        return pdfParts.map(({ start, end, level, clause }): Block => {
+            // Join physical wraps after resolving citations. A line break in
+            // record-keeping or a bylaw number range needs no extra space.
+            const ranges: Range[] = [];
+            let from = start;
+            for (const gap of content.slice(start, end).matchAll(/(?<=\p{L}-)\n(?=\p{Ll})|(?<=\d–)\n(?=\d)/gu)) {
+                ranges.push({ start: from, end: start + gap.index });
+                from = start + gap.index + 1;
+            }
+            ranges.push({ start: from, end });
+            const runs = inline(ranges).map(run => ({
+                ...run, text: run.text.replace(/\n/g, " ").replace(/\bt h e S G A\b/g, "the SGA"),
+            }));
+            return level
+                ? { kind: "heading", level, runs, sectionId: anchors.get(start) }
+                : { kind: "paragraph", runs, clause };
+        });
+    }
     const nominations = nominationSlides(content);
     if (nominations && !options.images?.some(image => !image.inline)) {
         const [committee, roster, sources] = nominations.headings;

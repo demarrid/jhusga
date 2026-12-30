@@ -10,6 +10,9 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 ## Archive evidence and request scope
 
+- Use verified local originals or open the archive's public document links
+  directly, including public Google Docs and Drive links. No Google Drive
+  connector or sign-in is needed to check these public sources.
 - Do not publish anything read from Drive revision history (it needs editor
   access to the SGA's files). Minutes are credited to the public file owner.
   Bill and resolution credits come from archived introducer/author/sponsor lines
